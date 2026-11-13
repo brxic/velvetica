@@ -37,7 +37,7 @@ test('mobile sheet minimises by drag, keeps inputs and scroll position, and leav
   await expect(panel).not.toHaveClass(/is-peek/)
   expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(originalScroll)
   await expect(page.getByRole('combobox', { name: 'Zielort suchen' })).toHaveCount(1)
-  await page.getByRole('button', { name: 'Karte', exact: true }).click()
+  await page.getByRole('button', { name: 'Planung minimieren', exact: true }).click()
   await expect(panel).toHaveClass(/is-peek/)
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click()
   await expect(panel).not.toHaveClass(/is-peek/)
@@ -51,7 +51,7 @@ test('mobile sheet minimises by drag, keeps inputs and scroll position, and leav
   await touch.detach()
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click()
   // A desktop resize must not leave the form inert after minimising on mobile.
-  await page.getByRole('button', { name: 'Karte', exact: true }).click()
+  await page.getByRole('button', { name: 'Planung minimieren', exact: true }).click()
   await page.setViewportSize({ width: 1440, height: 1000 })
   await expect(scroll).not.toHaveAttribute('inert', '')
   await expect(page.getByRole('button', { name: 'One-Way', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -106,6 +106,8 @@ test('supplies can be chosen before planning and only query the resulting route'
 test('elevation selection stays circular at every profile aspect ratio', async ({ page }, info) => {
   await page.getByLabel('GPX-Datei auswählen').setInputFiles('test-fixtures/bern-import.gpx')
   await page.getByRole('button', { name: 'Hinweis schliessen' }).click()
+  const details = page.getByRole('button', { name: info.project.name === 'mobile' ? 'Alle Routendetails öffnen' : 'Grosse Detailansicht neben der Karte' })
+  if (info.project.name === 'mobile') await details.click()
   const profile = page.getByRole('slider', { name: /Höhenprofil/ })
   await profile.press('Home')
   await profile.press('ArrowRight')
@@ -115,7 +117,7 @@ test('elevation selection stays circular at every profile aspect ratio', async (
   expect(box.width).toBe(9)
   if (process.env.VELVETIA_LIVE_MAP === '1') await page.waitForLoadState('networkidle')
   await page.screenshot({ path: info.outputPath('elevation-cursor-fixed.png') })
-  await page.getByRole('button', { name: 'Grosse Detailansicht neben der Karte' }).click()
+  if (info.project.name === 'desktop') await details.click()
   const expanded = page.getByRole('slider', { name: /Höhenprofil/ }).last()
   await expanded.press('End')
   const finalDot = (await page.locator('.elevation-cursor-dot').last().boundingBox())!
@@ -143,7 +145,7 @@ test('mobile form remains reachable on small, landscape and keyboard-sized viewp
     if (process.env.VELVETIA_LIVE_MAP === '1') await page.waitForLoadState('networkidle')
     await page.screenshot({ path: info.outputPath(`planning-${viewport.width}-${viewport.height}.png`) })
     await page.getByRole('button', { name: 'Erweiterte Wünsche' }).click()
-    await page.getByRole('button', { name: 'Karte', exact: true }).click()
+    await page.getByRole('button', { name: 'Planung minimieren', exact: true }).click()
     const collapsed = (await panel.boundingBox())!
     expect(collapsed.height).toBeLessThanOrEqual(66)
     await page.getByRole('button', { name: 'Öffnen', exact: true }).click()

@@ -22,8 +22,13 @@ test('theme switching preserves the map canvas and imported route; branding and 
   expect(await logo.getAttribute('src')).not.toContain('full')
   await expect(page.locator('.brand-wordmark')).toBeVisible()
   const toggle = page.getByRole('button', { name: 'Planungsmenü schliessen' })
-  await expect(toggle).toHaveText('Planung')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  if (testInfo.project.name === 'desktop') {
+    await expect(toggle).toHaveText('Planung')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  } else {
+    await expect(toggle).toHaveText('Karte')
+    await expect(page.locator('.mobile-panel-toggle')).not.toBeVisible()
+  }
   await toggle.click()
   await expect(page.getByRole('button', { name: 'Planungsmenü öffnen' })).toHaveText('Planung')
   await page.getByRole('button', { name: 'Planungsmenü öffnen' }).click()

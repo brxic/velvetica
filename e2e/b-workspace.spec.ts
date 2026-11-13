@@ -25,7 +25,13 @@ test('browsing cannot change geometry; editing is explicit and reversible', asyn
   await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Fertig', exact: true }).click()
   await expect(page.locator('.map-marker--start')).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'GPX exportieren', exact: true })).toBeEnabled()
+  const directExport = page.getByRole('button', { name: 'GPX exportieren', exact: true })
+  if (await directExport.isVisible()) await expect(directExport).toBeEnabled()
+  else {
+    await page.getByRole('button', { name: 'Weitere Routenaktionen' }).click()
+    await expect(page.getByRole('menuitem', { name: 'GPX exportieren', exact: true })).toBeEnabled()
+    await page.keyboard.press('Escape')
+  }
 })
 
 test('waypoints support keyboard search, reorder, removal and undo without losing the route name', async ({ page }) => {
@@ -97,7 +103,7 @@ test('browser back closes workspace layers without losing the route', async ({ p
   await page.goBack()
   await expect(page.getByRole('dialog', { name: 'Meine Routen', exact: true })).not.toBeVisible()
   if (info.project.name === 'mobile') {
-    await page.getByRole('button', { name: 'Grosse Detailansicht neben der Karte' }).click()
+    await page.getByRole('button', { name: 'Alle Routendetails öffnen' }).click()
     await expect(page.getByRole('dialog', { name: 'Alle Routendetails', exact: true })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('dialog', { name: 'Alle Routendetails', exact: true })).not.toBeVisible()

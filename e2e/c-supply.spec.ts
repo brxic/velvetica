@@ -34,6 +34,13 @@ test('supply is opt-in; preview and discard preserve the route; accept and undo 
   await expect(panel.getByText(/Wasserqualität sind nicht vor Ort geprüft/)).toBeVisible()
   await panel.getByRole('button', { name: 'Umweg berechnen', exact: true }).click()
   await expect(panel.getByRole('region', { name: 'Umwegvorschau' })).toBeVisible()
+  if (info.project.name === 'mobile') {
+    const height = await panel.evaluate((element) => element.getBoundingClientRect().height / innerHeight)
+    expect(height).toBeLessThan(.5)
+    await panel.getByText('Ortsdetails und Quelle').click()
+    await expect(panel.getByRole('link', { name: 'OSM-Eintrag ansehen' })).toBeVisible()
+    await panel.getByText('Ortsdetails und Quelle').click()
+  }
   await page.locator('.maplibregl-canvas').click({ position: { x: 70, y: 160 } })
   await expect(panel).toBeVisible()
   expect((await storedRoute(page)).geometry).toEqual(original.geometry)
@@ -89,7 +96,13 @@ test('failure and empty results are honest and do not block export or trigger se
   const canvas = page.locator('.maplibregl-canvas')
   await canvas.click({ position: { x: 70, y: 180 } })
   expect(queries).toBe(before)
-  await expect(page.getByRole('button', { name: 'GPX exportieren', exact: true })).toBeEnabled()
+  const directExport = page.getByRole('button', { name: 'GPX exportieren', exact: true })
+  if (await directExport.isVisible()) await expect(directExport).toBeEnabled()
+  else {
+    await page.getByRole('button', { name: 'Weitere Routenaktionen' }).click()
+    await expect(page.getByRole('menuitem', { name: 'GPX exportieren', exact: true })).toBeEnabled()
+    await page.keyboard.press('Escape')
+  }
 })
 
 test('failed or cancelled detours never replace the route, including late replies', async ({ page }) => {

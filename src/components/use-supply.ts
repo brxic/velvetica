@@ -57,7 +57,7 @@ export function useSupply(route: PlannedRoute | null, preferences: RoutePreferen
     } finally { if (quoteController.current === controller) quoteController.current = null }
   }
   return { open, enabled, setEnabled, categories, result, error, selected, quote, loading: active && !result && !error,
-    show() { setEnabled(true); setOpen(true) }, close, select, clearPreview, calculate,
+    show() { setSelectedId(null); setEnabled(true); setOpen(true) }, close, select, clearPreview, calculate,
     retry() { setRefresh((n) => n + 1) },
     toggleCategory(category: SupplyCategory) { clearPreview(); setSelectedId(null); setCategories((current) => current.includes(category) ? current.length > 1 ? current.filter((c) => c !== category) : current : [...current, category]) },
   }

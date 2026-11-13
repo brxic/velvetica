@@ -3,7 +3,7 @@
 import type { User } from '@supabase/supabase-js'
 import { Input } from './ui/input'
 import { Check, Cloud, LockKeyhole, LogIn, LogOut, Mail, UserRound, X } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { Locale } from '@/lib/domain'
 import { announceAuthState } from '@/lib/auth-client'
 import { getBrowserSupabase } from '@/lib/supabase/browser'
@@ -17,6 +17,7 @@ const MIN_PASSWORD_LENGTH = 8
 
 export function AccountMenu({ locale }: { locale: Locale }) {
   const supabase = getBrowserSupabase()
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [view, setView] = useState<AuthView>('sign-in')
@@ -160,10 +161,10 @@ export function AccountMenu({ locale }: { locale: Locale }) {
           : (de ? 'Willkommen zurück' : 'Welcome back')
 
   return <>
-    <button className={`icon-button account-button ${user ? 'is-authenticated' : ''}`} onClick={() => setOpen(true)} aria-label={user ? (de ? 'Konto öffnen' : 'Open account') : (de ? 'Anmelden' : 'Sign in')}>
+    <button ref={triggerRef} className={`icon-button account-button ${user ? 'is-authenticated' : ''}`} onClick={() => setOpen(true)} aria-label={user ? (de ? 'Konto öffnen' : 'Open account') : (de ? 'Anmelden' : 'Sign in')}>
       {user ? <UserRound size={18} /> : <LogIn size={18} />}<span>{user ? (de ? 'Konto' : 'Account') : (de ? 'Anmelden' : 'Sign in')}</span>
     </button>
-    <AppDialog open={open} onOpenChange={setOpen} label={title} className={`account-dialog ${user && !isUpdatingPassword ? 'has-settings' : ''}`}>
+    <AppDialog open={open} onOpenChange={setOpen} label={title} finalFocus={triggerRef} className={`account-dialog ${user && !isUpdatingPassword ? 'has-settings' : ''}`}>
         <button type="button" className="icon-button account-close" onClick={() => setOpen(false)} aria-label={de ? 'Schliessen' : 'Close'}><X size={18} /></button>
         <div className="account-icon">{user && !isUpdatingPassword ? <UserRound /> : <Cloud />}</div>
         <p className="eyebrow">Velvetia Cloud</p>

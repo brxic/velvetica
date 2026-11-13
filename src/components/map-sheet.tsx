@@ -35,17 +35,17 @@ export function useMapSheet(active: boolean) {
   }
   function onPointerCancel() { gesture.current = null; suppressClick.current = false; setDrag(0) }
   function toggle() { setPeek((value) => !value) }
-  return { collapsed: active && peek, style: active && drag ? { transform: `translateY(${drag}px)` } : undefined, toggle,
+  return { collapsed: active && peek, style: active && drag ? { transform: `translateY(${drag}px)` } : undefined, toggle, expand: () => setPeek(false), collapse: () => setPeek(true),
     handle: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick() { if (suppressClick.current) { suppressClick.current = false; return }; toggle() } },
   }
 }
 
-export function MapSheetHeader({ sheet, title, subject, contentId, locale }: { sheet: ReturnType<typeof useMapSheet>; title: string; subject: string; contentId: string; locale: Locale }) {
+export function MapSheetHeader({ sheet, title, subject, contentId, locale, onClose, minimal = false }: { sheet: ReturnType<typeof useMapSheet>; title: string; subject: string; contentId: string; locale: Locale; onClose?: () => void; minimal?: boolean }) {
   const de = locale === 'de'
-  return <div className="planner-sheet-head">
+  return <div className={`planner-sheet-head ${minimal && !sheet.collapsed ? 'is-minimal' : ''}`}>
     <button type="button" className="planner-sheet-handle" aria-controls={contentId} aria-expanded={!sheet.collapsed} aria-label={de ? `${subject} ${sheet.collapsed ? 'aufklappen' : 'minimieren'}` : `${sheet.collapsed ? 'Expand' : 'Minimise'} ${subject.toLowerCase()}`} {...sheet.handle}>
-      <span className="sheet-grip" /><span>{title}</span>{sheet.collapsed ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+      <span className="sheet-grip" />{(!minimal || sheet.collapsed) && <><span>{title}</span>{sheet.collapsed ? <ChevronUp size={17} /> : <ChevronDown size={17} />}</>}
     </button>
-    <button type="button" className="planner-map-button" onClick={sheet.toggle}><Map size={16} />{sheet.collapsed ? (de ? 'Öffnen' : 'Open') : (de ? 'Karte' : 'Map')}</button>
+    {(!minimal || sheet.collapsed) && <button type="button" className="planner-map-button" onClick={!sheet.collapsed && onClose ? onClose : sheet.toggle} aria-label={!sheet.collapsed && onClose ? (de ? 'Karte, Planungsmenü schliessen' : 'Map, close planning menu') : undefined}><Map size={16} />{sheet.collapsed ? (de ? 'Öffnen' : 'Open') : (de ? 'Karte' : 'Map')}</button>}
   </div>
 }

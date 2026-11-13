@@ -85,5 +85,5 @@ export function spliceSupplyStop(route: PlannedRoute, poi: SupplyPoi, locale: Lo
     provenance: { ...route.provenance, routingEngine: imported ? 'GPX + Zwischenstopp' : route.provenance.routingEngine, primaryDataSource: `${route.provenance.primaryDataSource}; Stopp: ${leg.provenance.routingEngine}`.slice(0, 200), graphVersion: `${route.provenance.graphVersion}; ${leg.provenance.graphVersion}`.slice(0, 100), analyzedAt: new Date().toISOString(), confidence: 'low', dataUpdatedAt: null },
     warnings: [...new Set([...route.warnings, ...leg.warnings, locale === 'de' ? 'Nur der Abschnitt beim Zwischenstopp wurde neu berechnet. Zugang und Öffnungszeiten vor Ort prüfen.' : 'Only the stop section was recalculated. Check access and opening hours on site.'])].slice(0, 50),
   }
-  return { route: candidate, addedKm: afterKm - beforeKm, addedMinutes: candidate.metrics.durationMinutes - route.metrics.durationMinutes, stopOffsetM: Math.round(projectOnRoute(segment, poi.coordinate).offsetM) }
+  return { route: candidate, segment, addedKm: afterKm - beforeKm, addedMinutes: candidate.metrics.durationMinutes - route.metrics.durationMinutes, stopOffsetM: Math.round(projectOnRoute(segment, poi.coordinate).offsetM) }
 }

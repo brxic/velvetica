@@ -32,11 +32,13 @@ type Props = {
   supplyPois?: SupplyPoi[]
   onSupplySelect?: (id: string) => void
   comparisonRoute?: PlannedRoute | null
+  previewSegment?: Coordinate[]
+  pickingPoint?: boolean
 }
 
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] })
 
-export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onWaypointMove, onRouteShape, activeProfileIndex, onActiveProfileIndexChange, locale, readOnly = false, theme = 'light', riding = false, rideFix = null, following = false, onFollowChange, editing = true, onWaypointSelect, supplyPois, onSupplySelect, comparisonRoute }: Props) {
+export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onWaypointMove, onRouteShape, activeProfileIndex, onActiveProfileIndexChange, locale, readOnly = false, theme = 'light', riding = false, rideFix = null, following = false, onFollowChange, editing = true, onWaypointSelect, supplyPois, onSupplySelect, comparisonRoute, previewSegment, pickingPoint = false }: Props) {
   const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const themeRef = useRef(theme)
   const themeUpdateRef = useRef<() => void>(() => {})
@@ -44,6 +46,8 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
   const mapRef = useRef<MapLibreMap | null>(null)
   const ridingRef = useRef(riding)
   const editingRef = useRef(editing)
+  const pickingPointRef = useRef(pickingPoint)
+  useEffect(() => { pickingPointRef.current = pickingPoint }, [pickingPoint])
   const waypointSelectRef = useRef(onWaypointSelect)
   const supplySelectRef = useRef(onSupplySelect)
   useEffect(() => { supplySelectRef.current = onSupplySelect }, [onSupplySelect])
@@ -52,7 +56,8 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
   const userMarkerRef = useRef<Marker | null>(null)
   const rideCameraUpdateRef = useRef<() => void>(() => {})
   const insetsRef = useRef({ top: 0, bottom: 0, left: 0, right: 0 })
-  const fittedGeometryRef = useRef<PlannedRoute['geometry'] | null>(null)
+  const fittedCoordinatesRef = useRef<GeoJSON.LineString['coordinates'] | null>(null)
+  const previewSegmentRef = useRef(previewSegment)
   const layoutUpdateRef = useRef<() => void>(() => {})
   const markersRef = useRef<Marker[]>([])
   const clickHandlerRef = useRef(onMapClick)
@@ -73,6 +78,7 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
   useEffect(() => { moveHandlerRef.current = onWaypointMove }, [onWaypointMove])
   useEffect(() => { shapeHandlerRef.current = onRouteShape }, [onRouteShape])
   useEffect(() => { activeRouteRef.current = activeRoute }, [activeRoute])
+  useEffect(() => { previewSegmentRef.current = previewSegment; layoutUpdateRef.current() }, [previewSegment])
   useEffect(() => { waypointsRef.current = waypoints }, [waypoints])
   useEffect(() => { profileHandlerRef.current = onActiveProfileIndexChange }, [onActiveProfileIndexChange])
   useEffect(() => { themeRef.current = theme; themeUpdateRef.current() }, [theme])
@@ -188,7 +194,7 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
       map.addLayer({ id: 'supply-points', type: 'circle', source: 'supply-pois', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': 8, 'circle-color': ['match', ['get', 'category'], 'water', '#2c78bc', '#e00112'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } })
       map.addLayer({ id: 'supply-hit', type: 'circle', source: 'supply-pois', paint: { 'circle-radius': 22, 'circle-opacity': 0 } })
       map.on('click', 'supply-hit', (event) => {
-        if (ridingRef.current || readOnly) return
+        if (ridingRef.current || readOnly || pickingPointRef.current) return
         const feature = event.features?.[0]
         if (feature?.properties?.cluster) {
           void (map.getSource('supply-pois') as GeoJSONSource).getClusterExpansionZoom(Number(feature.properties.cluster_id)).then((zoom) => { if (feature.geometry.type === 'Point') map.easeTo({ center: feature.geometry.coordinates as Coordinate, zoom, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250 }) }).catch(() => {})
@@ -219,7 +225,7 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
         shapeHandlerRef.current(event.lngLat.lng, event.lngLat.lat, routeInsertionIndex(routeIndex, coordinates))
         window.setTimeout(() => { suppressNextClick = false }, 0)
       })
-      map.on('click', (event) => { if (map.queryRenderedFeatures(event.point, { layers: ['supply-hit'] }).length) return; if (!suppressNextClick && !ridingRef.current && editingRef.current) clickHandlerRef.current(event.lngLat.lng, event.lngLat.lat) })
+      map.on('click', (event) => { if (pickingPointRef.current) { clickHandlerRef.current(event.lngLat.lng, event.lngLat.lat); return }; if (map.queryRenderedFeatures(event.point, { layers: ['supply-hit'] }).length) return; if (!suppressNextClick && !ridingRef.current && editingRef.current) clickHandlerRef.current(event.lngLat.lng, event.lngLat.lat) })
     })
     mapRef.current = map
     return () => { themeUpdateRef.current = () => {}; dragMarker?.remove(); map.remove(); mapRef.current = null }
@@ -275,7 +281,7 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
           mobileAttributionInitialized = true
         }
       }
-      const panels = [...workspace.querySelectorAll<HTMLElement>('.planner-panel, .route-summary, .shared-summary, .ride-panel'), ...document.querySelectorAll<HTMLElement>('.supply-panel, .waypoint-dialog')]
+      const panels = [...workspace.querySelectorAll<HTMLElement>('.planner-panel, .route-summary, .shared-summary, .ride-panel'), ...document.querySelectorAll<HTMLElement>('.supply-panel, .waypoint-dialog, .stop-draft-panel, .map-pick-prompt')]
       const header = workspace.querySelector<HTMLElement>(ridingRef.current ? '.ride-header' : '.topbar')
       const toolbar = ridingRef.current ? null : workspace.querySelector<HTMLElement>('.route-edit-hint')
       for (const element of [...panels, ...(header ? [header] : []), ...(toolbar ? [toolbar] : [])]) if (!observed.has(element)) { observed.add(element); observer.observe(element) }
@@ -290,13 +296,13 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
         if (ridingRef.current) rideCameraUpdateRef.current()
       }
       const route = activeRouteRef.current
-      if (route && !ridingRef.current && map.getLayer('active-route-line') && (layout !== previousLayout || fittedGeometryRef.current !== route.geometry)) {
-        const coordinates = route.geometry.coordinates
+      const coordinates = previewSegmentRef.current ?? route?.geometry.coordinates
+      if (coordinates?.length && !ridingRef.current && map.getLayer('active-route-line') && (layout !== previousLayout || fittedCoordinatesRef.current !== coordinates)) {
         const bounds = coordinates.reduce((box, coordinate) => box.extend(coordinate as [number, number]), new maplibregl.LngLatBounds(coordinates[0] as [number, number], coordinates[0] as [number, number]))
         map.fitBounds(bounds, { padding, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250, maxZoom: 13 })
-        fittedGeometryRef.current = route.geometry
+        fittedCoordinatesRef.current = coordinates
       } else if (!route) {
-        fittedGeometryRef.current = null
+        fittedCoordinatesRef.current = null
         // Keep the chosen region in the visible map area, not beneath the sheet.
         if (layout !== previousLayout) {
           const center = map.unproject([container.clientWidth / 2 + previousOffset[0], container.clientHeight / 2 + previousOffset[1]])

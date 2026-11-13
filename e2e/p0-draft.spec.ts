@@ -31,6 +31,8 @@ test('late cloud acknowledgement preserves new edits and their next version toke
   await page.getByRole('button', { name: 'Route speichern', exact: true }).click()
   await pending
   await name.fill('Edited during save')
+  const descriptionToggle = page.locator('.route-description-disclosure > summary')
+  if (await descriptionToggle.isVisible()) await descriptionToggle.click()
   await page.getByRole('textbox', { name: 'Routenbeschreibung', exact: true }).fill('Keep this new description')
   cloud.release()
   await expect(page.getByRole('status')).toContainText('Version 1')

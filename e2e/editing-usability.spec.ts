@@ -76,7 +76,8 @@ test('supply categories use consistent styled accessible choices in planning and
 })
 
 test('ride entry is absent on desktop and available on mobile only', async ({ page }, info) => {
-  const ride = page.getByRole('button', { name: 'Fahrmodus', exact: true })
+  await page.getByRole('button', { name: 'Weitere Routenaktionen' }).click()
+  const ride = page.getByRole('menuitem', { name: 'Fahrmodus', exact: true })
   if (info.project.name === 'desktop') {
     await expect(ride).toHaveCount(0)
     await expect(page.getByRole('dialog', { name: 'Fahrt vorbereiten' })).toHaveCount(0)
