@@ -2,6 +2,8 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
+  distDir: process.env.VELVETIA_QA_DIST_DIR || '.next',
   async headers() {
     return ['/sw.js', '/pwa-build.js'].map((source) => ({
       source,

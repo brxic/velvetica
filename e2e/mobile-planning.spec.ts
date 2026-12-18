@@ -10,14 +10,14 @@ test('mobile sheet minimises by drag, keeps inputs and scroll position, and leav
   test.skip(info.project.name !== 'mobile', 'Mobile sheet only')
   const panel = page.locator('#planner-controls')
   const scroll = page.locator('.planner-scroll')
-  await page.getByRole('button', { name: 'One-Way', exact: true }).click()
+  await page.getByRole('button', { name: 'Von A nach B', exact: true }).click()
   await scroll.evaluate((el) => { el.scrollTop = 180 })
   const originalScroll = await scroll.evaluate((el) => el.scrollTop)
   const head = page.locator('.planner-sheet-head')
   const before = await head.boundingBox()
   await scroll.evaluate((el) => { el.scrollTop = 240 })
   expect((await head.boundingBox())!.y).toBe(before!.y)
-  expect(await page.locator('.planner-scroll-frame').evaluate((el) => getComputedStyle(el).paddingTop)).toBe('16px')
+  expect(await page.locator('.planner-scroll-frame').evaluate((el) => getComputedStyle(el).paddingTop)).toBe('0px')
   const handle = page.getByRole('button', { name: 'Planung minimieren' })
   const bounds = (await handle.boundingBox())!
   await page.mouse.move(bounds.x + 40, bounds.y + 30)
@@ -54,7 +54,7 @@ test('mobile sheet minimises by drag, keeps inputs and scroll position, and leav
   await page.getByRole('button', { name: 'Planung minimieren', exact: true }).click()
   await page.setViewportSize({ width: 1440, height: 1000 })
   await expect(scroll).not.toHaveAttribute('inert', '')
-  await expect(page.getByRole('button', { name: 'One-Way', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Von A nach B', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('small mobile header keeps branding and primary actions; secondary settings use the menu', async ({ page }, info) => {
@@ -77,7 +77,7 @@ test('small mobile header keeps branding and primary actions; secondary settings
   await page.screenshot({ path: info.outputPath('mobile-menu-dark.png') })
   await page.getByRole('menuitem', { name: 'English' }).click()
   await expect(page.getByRole('button', { name: 'App menu' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Where do you want to ride?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your next ride' })).toBeVisible()
 })
 
 test('supplies can be chosen before planning and only query the resulting route', async ({ page }) => {
@@ -98,15 +98,15 @@ test('supplies can be chosen before planning and only query the resulting route'
   await expect(page.getByRole('textbox', { name: 'Routenname', exact: true })).toBeVisible()
   await expect.poll(() => requests.length).toBe(1)
   expect(requests[0]).toEqual(['water', 'food'])
-  await page.getByRole('button', { name: 'Planungsmenü öffnen' }).click()
+  await page.getByRole('button', { name: 'Weitere Routenaktionen' }).click(); await page.getByRole('menuitem', { name: 'Planungseinstellungen' }).click()
   await page.getByRole('button', { name: 'Orte und Zwischenstopps ansehen' }).click()
-  await expect(page.getByRole('dialog', { name: 'Versorgung entlang der Route' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Versorgung entlang der Route' })).toBeVisible()
 })
 
 test('elevation selection stays circular at every profile aspect ratio', async ({ page }, info) => {
   await page.getByLabel('GPX-Datei auswählen').setInputFiles('test-fixtures/bern-import.gpx')
   await page.getByRole('button', { name: 'Hinweis schliessen' }).click()
-  const details = page.getByRole('button', { name: info.project.name === 'mobile' ? 'Alle Routendetails öffnen' : 'Grosse Detailansicht neben der Karte' })
+  const details = page.getByRole('button', { name: 'Details', exact: true })
   if (info.project.name === 'mobile') await details.click()
   const profile = page.getByRole('slider', { name: /Höhenprofil/ })
   await profile.press('Home')
@@ -133,7 +133,8 @@ test('mobile form remains reachable on small, landscape and keyboard-sized viewp
     await page.setViewportSize(viewport)
     const panel = page.locator('#planner-controls')
     const box = (await panel.boundingBox())!
-    expect(box.y).toBeGreaterThan(70)
+    const header = (await page.locator('.topbar').boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(header.y + header.height)
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1)
     await expect(page.getByRole('combobox', { name: 'Startort suchen' })).toHaveValue('Bern, Schweiz')
     await page.getByRole('button', { name: 'Erweiterte Wünsche' }).click()
@@ -141,7 +142,8 @@ test('mobile form remains reachable on small, landscape and keyboard-sized viewp
     await preference.scrollIntoViewIfNeeded()
     await expect(preference).toBeVisible()
     const head = await page.locator('.planner-sheet-head').boundingBox()
-    expect(head!.y).toBeCloseTo(box.y + 1, 0)
+    const expanded = (await panel.boundingBox())!
+    expect(head!.y).toBeCloseTo(expanded.y + 1, 0)
     if (process.env.VELVETIA_LIVE_MAP === '1') await page.waitForLoadState('networkidle')
     await page.screenshot({ path: info.outputPath(`planning-${viewport.width}-${viewport.height}.png`) })
     await page.getByRole('button', { name: 'Erweiterte Wünsche' }).click()

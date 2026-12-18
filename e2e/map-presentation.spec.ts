@@ -21,17 +21,11 @@ test('theme switching preserves the map canvas and imported route; branding and 
   await expect(logo).toBeVisible()
   expect(await logo.getAttribute('src')).not.toContain('full')
   await expect(page.locator('.brand-wordmark')).toBeVisible()
-  const toggle = page.getByRole('button', { name: 'Planungsmenü schliessen' })
-  if (testInfo.project.name === 'desktop') {
-    await expect(toggle).toHaveText('Planung')
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  } else {
-    await expect(toggle).toHaveText('Karte')
-    await expect(page.locator('.mobile-panel-toggle')).not.toBeVisible()
+  if (testInfo.project.name === 'mobile') {
+    await page.getByRole('button', { name: 'Planung minimieren' }).click()
+    await expect(page.locator('.planner-panel')).toHaveClass(/is-peek/)
+    await page.getByRole('button', { name: 'Planung aufklappen' }).click()
   }
-  await toggle.click()
-  await expect(page.getByRole('button', { name: 'Planungsmenü öffnen' })).toHaveText('Planung')
-  await page.getByRole('button', { name: 'Planungsmenü öffnen' }).click()
   await page.getByLabel('GPX-Datei auswählen').setInputFiles('test-fixtures/bern-import.gpx')
   await page.getByRole('button', { name: 'Hinweis schliessen' }).click()
   const name = page.getByRole('textbox', { name: 'Routenname', exact: true })
@@ -50,7 +44,7 @@ test('theme switching preserves the map canvas and imported route; branding and 
   await page.getByRole('button', { name: 'Route speichern', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Änderungen speichern', exact: true })).toBeVisible()
   if (testInfo.project.name === 'mobile') await page.locator('.mobile-saved-button').click()
-  else await page.locator('.topbar nav').getByRole('button', { name: /Meine Routen/ }).click()
+  else await page.locator('.workspace-navigation').getByRole('button', { name: /Meine Routen/ }).click()
   const favorite = page.getByRole('button', { name: 'Favorit umschalten' })
   await expect(favorite).toHaveAttribute('aria-pressed', 'false')
   const styles = await favorite.evaluate((element) => { const css = getComputedStyle(element); return { background: css.backgroundColor, border: css.borderTopWidth, width: element.clientWidth, height: element.clientHeight } })

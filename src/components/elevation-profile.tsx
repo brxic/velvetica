@@ -39,7 +39,7 @@ export function ElevationProfile({ route, locale, activeIndex, onActiveIndexChan
       event.preventDefault()
       onActiveIndexChange(event.key === 'Home' ? 0 : event.key === 'End' ? samples.length - 1 : Math.max(0, Math.min(samples.length - 1, (selectedIndex ?? 0) + (event.key === 'ArrowLeft' ? -1 : 1))))
     }}>
-      <defs><linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e00112" stopOpacity=".28"/><stop offset="1" stopColor="#e00112" stopOpacity=".02"/></linearGradient><linearGradient id={`${id}-stroke`} x1="0" y1="0" x2="1" y2="0">{samples.map((sample) => <stop key={sample.index} offset={`${x(sample.distanceKm)}%`} stopColor={sample.color} />)}</linearGradient></defs>
+      <defs><linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#209d54" stopOpacity=".22"/><stop offset="1" stopColor="#209d54" stopOpacity=".03"/></linearGradient><linearGradient id={`${id}-stroke`} x1="0" y1="0" x2="1" y2="0">{samples.map((sample) => <stop key={sample.index} offset={`${x(sample.distanceKm)}%`} stopColor={sample.color} />)}</linearGradient></defs>
       <polygon points={`0,46 ${points} 100,46`} fill={`url(#${id}-fill)`} />
       <polyline points={points} fill="none" stroke={`url(#${id}-stroke)`} strokeWidth="2.1" vectorEffect="non-scaling-stroke" />
       {selected ? <line x1={x(selected.distanceKm)} y1="4" x2={x(selected.distanceKm)} y2="46" className="elevation-cursor-line" vectorEffect="non-scaling-stroke" /> : null}

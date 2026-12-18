@@ -7,14 +7,14 @@ import type { Coordinate, Locale } from '@/lib/domain'
 import { Button } from './ui/button'
 
 type Place = { label: string; coordinate: Coordinate }
-type Props = { kind: 'start' | 'end' | 'via'; locale: Locale; value?: string; label?: string; onSelect: (place: Place) => boolean | void | Promise<boolean | void>; onClear?: () => boolean | void | Promise<boolean | void> }
+type Props = { kind: 'start' | 'end' | 'via'; locale: Locale; value?: string; label?: string; onSelect: (place: Place) => boolean | void | Promise<boolean | void>; onClear?: () => boolean | void | Promise<boolean | void>; onMapPick?: () => void }
 type SearchState = { query: string; status: 'idle' | 'loading' | 'ready' | 'error'; results: Place[] }
 
 // An externally selected home/route is a new search session; typing never falls
 // back to the selected label when the user intentionally empties the input.
 export function PlaceSearch(props: Props) { return <PlaceSearchInput key={props.value ?? ''} {...props} /> }
 
-function PlaceSearchInput({ kind, locale, value, label, onSelect, onClear }: Props) {
+function PlaceSearchInput({ kind, locale, value, label, onSelect, onClear, onMapPick }: Props) {
   const id = useId()
   const de = locale === 'de'
   const [query, setQuery] = useState(value ?? '')
@@ -50,10 +50,11 @@ function PlaceSearchInput({ kind, locale, value, label, onSelect, onClear }: Pro
     setQuery(next)
   }}>
     <Autocomplete.InputGroup className="place-search">
-      <label htmlFor={id} className="sr-only">{placeholder}</label><Search size={18} aria-hidden="true" />
+      <label htmlFor={id} className="sr-only">{placeholder}</label>{onMapPick && kind !== 'via' ? <span className="place-letter" aria-hidden="true">{kind === 'start' ? 'A' : 'B'}</span> : <Search size={18} aria-hidden="true" />}
       <Autocomplete.Input id={id} placeholder={placeholder} autoComplete="off" />
       {pending ? <span className="search-loader" aria-hidden="true" /> : null}
       {(value || query) ? <Button variant="icon" className="place-clear" aria-label={de ? 'Ort entfernen' : 'Remove place'} onClick={async () => { const accepted = await onClear?.(); setQuery(accepted === false ? value ?? '' : ''); setOpen(false) }}><X size={16} /></Button> : null}
+      {onMapPick && <Button variant="icon" className="place-map-pick" aria-label={kind === 'start' ? (de ? 'Start auf Karte wählen' : 'Choose start on map') : (de ? 'Ziel auf Karte wählen' : 'Choose destination on map')} onClick={() => { setOpen(false); onMapPick() }}><MapPin size={19} /></Button>}
     </Autocomplete.InputGroup>
     <Autocomplete.Portal>
       <Autocomplete.Positioner className="place-positioner" sideOffset={6} align="start">

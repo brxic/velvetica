@@ -15,7 +15,7 @@ type Notice = { text: string; tone: 'success' | 'error' }
 
 const MIN_PASSWORD_LENGTH = 8
 
-export function AccountMenu({ locale }: { locale: Locale }) {
+export function AccountMenu({ locale, navigation = false }: { locale: Locale; navigation?: boolean }) {
   const supabase = getBrowserSupabase()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -161,8 +161,8 @@ export function AccountMenu({ locale }: { locale: Locale }) {
           : (de ? 'Willkommen zurück' : 'Welcome back')
 
   return <>
-    <button ref={triggerRef} className={`icon-button account-button ${user ? 'is-authenticated' : ''}`} onClick={() => setOpen(true)} aria-label={user ? (de ? 'Konto öffnen' : 'Open account') : (de ? 'Anmelden' : 'Sign in')}>
-      {user ? <UserRound size={18} /> : <LogIn size={18} />}<span>{user ? (de ? 'Konto' : 'Account') : (de ? 'Anmelden' : 'Sign in')}</span>
+    <button ref={triggerRef} className={`${navigation ? 'workspace-nav-button' : 'icon-button'} account-button ${user ? 'is-authenticated' : ''}`} onClick={() => setOpen(true)} aria-label={user ? (de ? 'Konto öffnen' : 'Open account') : (de ? 'Anmelden' : 'Sign in')}>
+      {navigation || user ? <UserRound size={20} /> : <LogIn size={18} />}<span>{navigation || user ? (de ? 'Konto' : 'Account') : (de ? 'Anmelden' : 'Sign in')}</span>
     </button>
     <AppDialog open={open} onOpenChange={setOpen} label={title} finalFocus={triggerRef} className={`account-dialog ${user && !isUpdatingPassword ? 'has-settings' : ''}`}>
         <button type="button" className="icon-button account-close" onClick={() => setOpen(false)} aria-label={de ? 'Schliessen' : 'Close'}><X size={18} /></button>

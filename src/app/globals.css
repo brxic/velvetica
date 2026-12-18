@@ -682,3 +682,225 @@ button[aria-busy="true"] { cursor: progress; }
   .stop-draft-panel { width: 100%; margin: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .stop-draft-panel .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Velvetia workspace V1: one card workspace with a stable navigation and action area. */
+.workspace-v1 {
+  --workspace-nav-height: calc(60px + env(safe-area-inset-bottom, 0px));
+  --workspace-panel-width: 410px;
+  --radius-control: 12px;
+  --radius-panel: 24px;
+  --workspace-top: calc(68px + env(safe-area-inset-top, 0px) + var(--visual-top, 0px));
+  --workspace-bottom: calc(var(--pwa-status-height, 0px) + var(--keyboard-offset, 0px));
+}
+.workspace-v1.has-workspace-nav { --workspace-bottom: calc(var(--workspace-nav-height) + var(--pwa-status-height, 0px) + var(--keyboard-offset, 0px)); }
+.workspace-v1 .topbar { inset: var(--visual-top, 0px) 0 auto; padding: env(safe-area-inset-top, 0px) 16px 0; height: calc(56px + env(safe-area-inset-top, 0px)); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.workspace-v1 .brand-wordmark { font-size: 24px; }
+.workspace-v1 .topbar-actions { gap: 4px; }
+.workspace-v1 .topbar-actions .icon-button { border: 0; }
+.workspace-navigation { position: fixed; z-index: var(--layer-nav); bottom: calc(var(--pwa-status-height, 0px) + var(--keyboard-offset, 0px)); left: 0; width: var(--workspace-panel-width); display: flex; justify-content: space-around; align-items: center; height: var(--workspace-nav-height); padding: 3px 6px env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--card); }
+.workspace-navigation[hidden] { display: none; }
+.workspace-nav-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: 1; min-width: 0; min-height: 54px; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.workspace-nav-button.is-active { color: var(--danger-text); font-weight: 700; }
+.workspace-nav-button:hover { color: var(--ink); }
+.workspace-nav-button span { display: inline; }
+.workspace-v1 .new-plan-toggle { position: fixed; z-index: var(--layer-panel); top: var(--workspace-top); left: 12px; }
+.workspace-v1 .planner-panel, .workspace-v1 .workspace-route {
+  position: fixed; inset: var(--workspace-top) auto var(--workspace-bottom) 0; width: var(--workspace-panel-width); height: auto; max-height: none; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: hidden;
+}
+.workspace-v1 .planner-panel.is-open, .workspace-v1 .workspace-route { display: flex; flex-direction: column; }
+.workspace-v1 .planner-scroll-frame, .workspace-v1 .editor-summary-scroll-frame { display: flex; flex: 1; min-height: 0; padding: 0; overflow: hidden; }
+.workspace-v1 .planner-scroll, .workspace-v1 .editor-summary-scroll { display: block; min-height: 0; flex: 1; padding: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.workspace-v1 .panel-intro { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace-v1 .panel-intro h1 { font-size: 25px; margin: 0; letter-spacing: -.04em; line-height: 1.15; }
+.workspace-v1 .panel-intro .text-button { padding-inline: 6px; white-space: nowrap; }
+.workspace-v1 .form-section { padding: 0; margin: 12px 0 0; border: 0; }
+.workspace-v1 .segmented-control { margin: 0 0 10px; border-radius: 12px; }
+.workspace-v1 .segmented-control button { min-height: 42px; padding-inline: 4px; font-weight: 700; border-radius: 9px; }
+.workspace-v1 .place-searches { margin: 0; gap: 8px; }
+.workspace-v1 .place-search { min-height: 50px; border-radius: 12px; gap: 8px; padding: 0 5px 0 10px; }
+.workspace-v1 .place-search .place-clear { min-width: 40px; width: 40px; }
+.place-letter { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--danger-text); background: var(--red-soft); font-weight: 700; }
+.workspace-v1 .place-search input { min-height: 48px; font-size: 16px; }
+.workspace-v1 .section-heading { margin-bottom: 7px; }
+.workspace-v1 .section-heading h2 { font-size: 14px; }
+.workspace-v1 .section-heading strong { font-size: 16px; }
+.workspace-v1 .distance-section input { margin: 0; }
+.workspace-v1 .range-labels { color: var(--muted); font-size: 11px; }
+.workspace-v1 .profile-grid { gap: 8px; }
+.workspace-v1 .profile-card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 56px; padding: 10px; font-size: 13px; font-weight: 700; border-radius: 12px; }
+.workspace-v1 .profile-card > svg:first-child { position: static; flex: none; color: inherit; }
+.workspace-v1 .profile-card > span { line-height: 1.2; min-width: 0; }
+.workspace-v1 .profile-card.is-active { border-color: var(--action); background: var(--red-soft); color: var(--danger-text); padding-right: 24px; }
+.workspace-v1 .profile-card.is-active > svg:last-child { width: 15px; top: 9px; right: 8px; }
+.workspace-v1 .advanced-button { justify-content: space-between; border-top: 1px solid var(--line); color: var(--ink); font-weight: 700; min-height: 44px; margin-top: 12px; padding: 8px 0; border-radius: 0; font-size: 14px; }
+.workspace-v1 .planning-supply { margin: 0; padding: 4px 0; }
+.workspace-v1 .planner-fixed-actions, .workspace-route-actions { flex: none; display: flex; align-items: stretch; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); background: var(--card); }
+.workspace-v1 .planner-fixed-actions[hidden], .workspace-route-actions[hidden], .workspace-route-head[hidden] { display: none; }
+.workspace-v1 .planner-fixed-actions .plan-button { flex: 1; width: auto; margin: 0; }
+.workspace-v1 .planner-fixed-actions .import-button { flex: none; margin: 0; }
+.workspace-v1 .primary-button, .workspace-v1 .secondary-button { min-height: 44px; padding-inline: 12px; border-radius: 12px; font-size: 14px; }
+.workspace-v1 .planner-fixed-actions > button, .workspace-v1 .workspace-route-actions > .route-actions > button { min-height: 48px; }
+.workspace-v1 .secondary-button { background: var(--card-soft); }
+.workspace-v1 .workspace-route-head { flex: none; padding: 14px 16px 0; background: var(--card); }
+.workspace-v1 .route-title-edit { gap: 6px; }
+.workspace-v1 .route-name-input { min-height: 37px; font-size: 22px; padding: 0; }
+.workspace-v1 .route-statuses { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.workspace-v1 .save-status, .workspace-v1 .preview-badge { display: inline-flex; width: auto; font-size: 11px; line-height: 1.4; border-radius: 6px; padding: 3px 6px; }
+.workspace-v1 .route-details.is-overview .metric-grid { grid-template-columns: repeat(3,minmax(0,1fr)); border: 0; padding: 7px 0; margin: 0; background: transparent; }
+.workspace-v1 .metric-grid > div { display: flex; flex-direction: column; gap: 2px; padding-inline: 9px; }
+.workspace-v1 .metric-grid > div:first-child { padding-left: 0; }
+.workspace-v1 .metric-grid > div:last-child { padding-right: 0; }
+.workspace-v1 .metric-grid strong { font-size: clamp(17px, 5.2vw, 23px); }
+.workspace-tabs { display: flex; gap: 0; justify-content: space-between; align-items: stretch; border-bottom: 1px solid var(--line); }
+.workspace-tabs button { min-height: 44px; position: relative; border: 0; padding: 4px 3px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+.workspace-tabs button[aria-pressed=true] { color: var(--ink); }
+.workspace-tabs button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; background: var(--action); }
+.workspace-v1 .workspace-route-body { padding-top: 10px; padding-bottom: 8px; }
+.workspace-v1 .workspace-route-body .route-detail-grid { display: grid; margin-top: 0; gap: 10px; }
+.workspace-v1 .route-warning-summary { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; background: var(--warning-soft); color: var(--warning); font-size: 13px; margin: 0 0 9px; font-weight: 700; }
+.workspace-v1 .route-warning-summary > svg:last-child { margin-left: auto; }
+.workspace-v1 .elevation-card { border-radius: 12px; padding: 10px; }
+.workspace-v1 .elevation-head { font-size: 14px; font-weight: 700; }
+.workspace-v1 .workspace-route--overview .elevation-card svg { height: 58px; }
+.workspace-v1 .workspace-route--details .elevation-card svg { height: 118px; }
+.workspace-v1 .workspace-route--overview .elevation-card { min-height: 0; }
+.workspace-v1 .workspace-route--overview .grade-legend { margin-top: 5px; font-size: 10px; }
+.workspace-v1 .workspace-pair, .workspace-edit-history { display: flex; gap: 8px; margin-top: 9px; }
+.workspace-v1 .workspace-pair > button, .workspace-edit-history > button { flex: 1; min-width: 0; margin-top: 0; padding-inline: 7px; }
+.workspace-v1 .route-description-disclosure { margin-top: 4px; }
+.workspace-v1 .route-description-disclosure > summary { cursor: pointer; color: var(--muted); font-size: 13px; min-height: 44px; display: revert; padding-block: 12px; }
+.workspace-v1 .route-description-input { display: block; min-height: 52px; }
+.workspace-v1 .workspace-route-actions > .route-actions { display: flex; flex-wrap: nowrap; width: 100%; margin: 0; gap: 7px; }
+.workspace-v1 .workspace-route-actions > .route-actions > .primary-button { flex: 1; min-width: 0; padding-inline: 8px; }
+.workspace-v1 .workspace-route-actions .ride-start-button { flex: none; padding-inline: 9px; }
+.workspace-v1 .route-actions .route-more-button { min-width: 44px; padding-inline: 7px; }
+.workspace-v1 .workspace-route-actions .route-actions button { font-size: 12px; }
+.workspace-v1 .workspace-route-actions .route-actions button svg { flex: none; }
+.workspace-v1 .workspace-waypoints .waypoint-editor-list { margin: 0; gap: 0; }
+.workspace-v1 .workspace-waypoints .waypoint-editor-list > button { border-radius: 0; border: 0; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.workspace-v1 .workspace-waypoints .waypoint-editor-list > button > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.workspace-v1 .workspace-waypoints .waypoint-editor-list > button > svg { flex: none; color: var(--muted); margin-right: 8px; }
+.workspace-v1 .waypoint-letter { width: 30px; height: 30px; border-radius: 9px; font-weight: 700; }
+.workspace-v1 .waypoint-letter.start, .workspace-v1 .waypoint-letter.end { background: var(--red-soft); color: var(--danger-text); }
+.workspace-v1 .waypoint-edit-fields { border-top: 0; padding-top: 0; margin-top: 12px; }
+.workspace-v1 .workspace-map-add { margin-top: 8px; width: 100%; }
+.workspace-v1 .workspace-waypoints > .editor-explanation { margin: 10px 0 0; }
+.workspace-v1 .workspace-supply .supply-category-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-block: 5px; }
+.workspace-v1 .workspace-supply .supply-category-picker button { width: auto; min-height: 44px; flex: 1; gap: 5px; padding: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.workspace-v1 .workspace-supply .supply-category-picker button[aria-pressed=true] { color: var(--danger-text); border-color: var(--action); background: var(--red-soft); }
+.workspace-v1 .workspace-supply .supply-category-check { width: 14px; height: 14px; }
+.workspace-v1 .workspace-supply .supply-content { overflow: visible; border: 0; padding-block: 6px; }
+.workspace-v1 .workspace-supply .supply-layer { justify-content: space-between; }
+.workspace-v1 .workspace-supply .supply-footer { padding: 10px 0; background: var(--card); }
+.workspace-v1 .workspace-supply .supply-confirm { display: grid; grid-template-columns: 1fr 1fr; }
+.workspace-v1 .workspace-supply .supply-confirm button { padding-inline: 4px; }
+.workspace-v1 .descent-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.workspace-v1 .provenance-card { gap: 12px; }
+.stop-delta-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; color: var(--muted); font-size: 13px; font-weight: 700; margin: 5px 0 8px; }
+.workspace-v1 .workspace-notice { top: var(--workspace-top); right: 12px; max-width: calc(100% - 24px); }
+.workspace-v1 .map-pick-prompt { border-radius: 16px; }
+.workspace-v1 .font-credit { font-size: 10px; }
+@media (max-width: 900px) {
+  .workspace-v1 { --workspace-panel-width: 100%; }
+  .workspace-navigation { width: 100%; border-right: 0; }
+  .workspace-v1 .planner-panel, .workspace-v1 .workspace-route { inset: auto 0 var(--workspace-bottom); width: 100%; height: auto; max-height: min(66dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 135px)); border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0; box-shadow: 0 -5px 22px #1e20251a; }
+  .workspace-v1 .planner-panel.is-open { max-height: min(66dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 135px)); }
+  .workspace-v1 .workspace-route { max-height: min(59dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 135px)); }
+  .workspace-v1 .workspace-route--overview { max-height: min(62dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 135px)); }
+  .workspace-v1 .planner-panel.is-peek, .workspace-v1 .workspace-route.is-peek { height: 64px; max-height: 64px; }
+  .workspace-v1 .planner-scroll, .workspace-v1 .editor-summary-scroll { padding: 0 16px 8px; }
+  .workspace-v1 .planner-sheet-head.is-minimal { min-height: 30px; }
+  .workspace-v1 .planner-sheet-head.is-minimal .planner-sheet-handle { min-height: 30px; }
+  .workspace-v1 .planner-sheet-head.is-minimal .sheet-grip { top: 12px; }
+  .workspace-v1 .workspace-route-head { padding: 0 16px; }
+  .workspace-v1 .workspace-route-body { padding-top: 8px; }
+  .workspace-v1 .is-peek .planner-scroll-frame, .workspace-v1 .is-peek .editor-summary-scroll-frame { visibility: hidden; }
+  .workspace-v1 .route-summary .route-description-input { display: block; }
+  .workspace-v1 .planner-panel .planner-scroll-frame { padding-top: 0; }
+  .workspace-v1 .topbar-actions .desktop-setting { display: inline-flex; min-width: 44px; }
+  .workspace-v1 .topbar-actions .desktop-setting:not(:first-child) { display: none; }
+  .workspace-v1 .route-actions .ride-start-button svg { display: none; }
+  .workspace-v1 .workspace-route-actions .route-actions > .primary-button svg { display: none; }
+  .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: flex; }
+  .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) > button + button { border-top: 0; border-left: 1px solid var(--line); }
+  html[data-keyboard-open=true] .workspace-v1 .workspace-navigation { display: none; }
+  html[data-keyboard-open=true] .workspace-v1.has-workspace-nav { --workspace-bottom: calc(var(--pwa-status-height, 0px) + var(--keyboard-offset, 0px)); }
+  html[data-keyboard-open=true] .workspace-v1 .planner-panel.is-open, html[data-keyboard-open=true] .workspace-v1 .workspace-route { max-height: calc(var(--app-height, 100dvh) - 68px); }
+  html[data-keyboard-open=true] .workspace-v1 .workspace-route-head .route-details { display: none; }
+}
+@media (max-width: 370px) {
+  .workspace-v1 .topbar { padding-inline: 10px; }
+  .workspace-v1 .planner-scroll, .workspace-v1 .workspace-route-head, .workspace-v1 .workspace-route-body, .workspace-v1 .planner-fixed-actions, .workspace-route-actions { padding-inline: 12px; }
+  .workspace-v1 .profile-card { padding-inline: 7px; gap: 5px; font-size: 12px; }
+  .workspace-v1 .profile-card > svg:first-child { width: 17px; }
+  .workspace-v1 .workspace-tabs button { font-size: 12px; }
+  .workspace-v1 .workspace-pair button { font-size: 12px; }
+  .workspace-v1 .route-name-input { font-size: 20px; }
+}
+@media (max-height: 600px) and (min-width: 600px) and (max-width: 900px) {
+  .workspace-v1 { --workspace-panel-width: min(390px, 49vw); }
+  .workspace-v1 .workspace-navigation { width: var(--workspace-panel-width); }
+  .workspace-v1 .planner-panel.is-open, .workspace-v1 .workspace-route { inset: var(--workspace-top) auto var(--workspace-bottom) 0; width: var(--workspace-panel-width); max-height: none; border-radius: 0 16px 0 0; }
+  .workspace-v1 .planner-panel.is-peek, .workspace-v1 .workspace-route.is-peek { top: auto; }
+  .workspace-v1 .workspace-route-head { padding-top: 0; }
+  .workspace-v1 .workspace-route-head .metric-grid { display: none; }
+  .workspace-v1 .workspace-route--overview .elevation-card svg { height: 48px; }
+}
+.maplibregl-ctrl-top-right { top: var(--map-safe-top, 80px); right: max(0px, calc(var(--map-safe-right, 20px) - 10px)); }
+.workspace-v1 .workspace-route.is-supply-detail .workspace-route-body { display: flex; overflow: hidden; }
+.workspace-v1 .workspace-supply.has-selection { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.workspace-v1 .workspace-supply.has-selection .supply-content { overflow-y: auto; }
+.workspace-v1 .workspace-supply .supply-undo { width: 100%; margin-bottom: 8px; }
+.workspace-v1 .workspace-supply.is-detour-preview .supply-detail h3 { margin: 0 0 8px; font-size: 18px; }
+.workspace-v1 .workspace-supply.is-detour-preview .stop-preview-legend { margin-top: 0; }
+.workspace-v1 .workspace-supply .supply-category-picker > button { justify-content: center; min-width: 0; gap: 4px; }
+.workspace-v1 .workspace-supply .supply-category-check { margin-left: 0; }
+.workspace-v1 .workspace-supply .supply-layer input { margin-left: auto; }
+.workspace-v1 .workspace-supply .supply-list button { min-height: 54px; padding-block: 7px; }
+.workspace-v1 .workspace-route--waypoints .workspace-route-actions .route-actions { margin: 0; }
+.workspace-v1 .workspace-route-head .preview-badge { background: transparent; color: var(--muted); padding-left: 1px; }
+.workspace-v1 .workspace-route-head .save-status { padding-inline: 4px; }
+.workspace-v1 .route-description-disclosure > summary { min-height: 44px; }
+.workspace-v1 .map-marker { border: 2px solid white; box-shadow: 0 2px 8px #1114; }
+.workspace-v1 .map-marker--end { border-color: var(--action); }
+.workspace-v1 .map-marker--shaping { border-color: var(--action); }
+.stop-preview-legend { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 9px; }
+.stop-preview-legend span { display: flex; align-items: center; gap: 6px; }
+.stop-preview-legend span::before { content: ''; width: 20px; border-top: 3px dashed #777b82; }
+.stop-preview-legend span:last-child::before { border-top: 3px solid var(--action); }
+.stop-draft-panel .route-actions { flex-wrap: nowrap; }
+.stop-draft-panel .route-actions > button { flex: 1; }
+.stop-draft-panel .dialog-heading h2 { margin: 0 0 8px; }
+.stop-draft-panel .route-detail-grid { margin-top: 8px; }
+.stop-draft-panel .elevation-card { padding: 8px; min-height: 0; }
+.stop-draft-panel .elevation-card svg { height: 48px; }
+@media (max-width: 900px) {
+  .workspace-v1:has(.planner-panel.is-open:not(.is-peek)) .maplibregl-ctrl-bottom-right { left: 10px; right: auto; }
+  .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: block; }
+  .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) > button + button { border-top: 1px solid var(--line); border-left: 0; }
+  .workspace-v1 .workspace-route--overview { max-height: min(59dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 135px)); }
+  .workspace-v1 .workspace-route--overview .elevation-card svg { height: 52px; }
+  .workspace-v1 .workspace-route--overview .elevation-card { padding: 8px; }
+  .workspace-v1 .workspace-route--waypoints .workspace-edit-history { margin-top: 5px; }
+  .workspace-v1 .workspace-route--supply .workspace-supply .editor-explanation { font-size: 12px; line-height: 1.4; margin-bottom: 3px; }
+  .workspace-v1 .workspace-supply .supply-layer { min-height: 44px; }
+  .workspace-v1 .workspace-route-head .route-name-input { font-size: 21px; }
+  .workspace-v1 .workspace-route--supply .workspace-route-head .metric-grid { padding-block: 4px; }
+  .workspace-v1 .planner-sheet-head.is-minimal { min-height: 32px; }
+  .workspace-v1 .planner-sheet-head.is-minimal .planner-sheet-handle { min-height: 32px; }
+}
+@media (max-width: 900px) and (max-height: 740px) {
+  .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: flex; }
+  .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) > button + button { border-top: 0; border-left: 1px solid var(--line); }
+}
+.workspace-v1 .workspace-waypoints .workspace-map-add { margin: 0; }
+.workspace-v1 .workspace-waypoints .workspace-edit-history { margin: 6px 0; }
+.workspace-v1 .workspace-route--waypoints .workspace-route-actions .route-actions > .primary-button { min-width: 0; }
+.workspace-v1 .profile-card.is-active > svg:last-child { flex: none; }
+.workspace-v1 .route-summary .route-name-input:disabled { opacity: 1; }
+.workspace-v1 .workspace-route--details .route-detail-grid { gap: 8px; }
+@media (max-height: 600px) and (min-width: 600px) and (max-width: 900px) {
+  .workspace-v1 .planner-panel.is-open, .workspace-v1 .workspace-route { max-height: none; }
+  .workspace-v1 .planner-panel.is-peek, .workspace-v1 .workspace-route.is-peek { max-height: 64px; }
+  .workspace-v1 .workspace-route-head .route-name-input { min-height: 32px; font-size: 17px; }
+}

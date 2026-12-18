@@ -1,7 +1,7 @@
 'use client'
 
-import { Copy, Pencil, ListOrdered, Droplets } from 'lucide-react'
-import { Bike, Bookmark, Check, ChevronDown, CircleHelp, FileUp, History, Home, Languages, MapPin, Maximize2, SlidersHorizontal, Minimize2, Moon, Navigation, Redo2, RotateCcw, Route as RouteIcon, Search, Star, Sun, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Copy, Pencil, Plus, Droplets, AlertTriangle } from 'lucide-react'
+import { Bike, Bookmark, Check, ChevronDown, CircleHelp, FileUp, History, Home, Languages, MapPin, SlidersHorizontal, Moon, Navigation, Redo2, RotateCcw, Route as RouteIcon, Search, Star, Sun, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { BrandLogo } from './brand-logo'
 import type { BikeProfile, HomePoint, Locale, PlannedRoute, RouteMode, RoutePreferences, RouteVersion, Waypoint } from '@/lib/domain'
@@ -49,6 +49,7 @@ const profiles: Array<{ id: BikeProfile; icon: typeof Bike }> = [
   { id: 'road', icon: Bike }, { id: 'gravel', icon: RouteIcon }, { id: 'touring', icon: Navigation }, { id: 'city', icon: MapPin },
 ]
 
+function formatDelta(value: number) { const rounded = Math.round(value * 10) / 10; return `${rounded > 0 ? '+' : ''}${rounded}` }
 function formatDuration(minutes: number) { const h = Math.floor(minutes / 60); const m = minutes % 60; return `${h}:${String(m).padStart(2, '0')} h` }
 function readStoredRoutes(key: string): PlannedRoute[] { try { const items: unknown = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(items) ? items.flatMap((item) => { const parsed = plannedRouteSchema.safeParse(item); return parsed.success ? [parsed.data] : [] }) : [] } catch { return [] } }
 function writeStoredRoutes(key: string, routes: PlannedRoute[]) { try { localStorage.setItem(key, JSON.stringify(routes)); return true } catch { return false } }
@@ -129,20 +130,16 @@ export function PlannerApp() {
   const routeRequestRef = useRef<AbortController | null>(null)
   const [savedSort, setSavedSort] = useState<'updated' | 'name' | 'distance'>('updated')
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
-  const [showRouteDetails, setShowRouteDetails] = useState(true)
-  const [routeDetailsExpanded, setRouteDetailsExpanded] = useState(false)
-  const [editingRouteId, setEditingRouteId] = useState<string | null>(null)
-  const editing = Boolean(route && editingRouteId === route.id)
-  const editorSheet = useMapSheet(compactViewport && editing)
-  const routeSheet = useMapSheet(compactViewport && !editing)
-  const summarySheet = editing ? editorSheet : routeSheet
-  const stop = stopDraft?.source === route && !plannerOpen && !editing && !ride.route && !showSaved && !routeDetailsExpanded ? stopDraft : null
+  const [routeTab, setRouteTab] = useState<'overview' | 'waypoints' | 'supply' | 'details'>('overview')
+  const routeSheet = useMapSheet(compactViewport)
+  const stop = stopDraft?.source === route && !plannerOpen && !ride.route && !showSaved ? stopDraft : null
+  const editing = Boolean(route && routeTab === 'waypoints' && !plannerOpen && !stop && !ride.route && !showSaved)
   useEffect(() => {
     if (stop) return
-    stopRequest.current?.abort()
+    stopRequest.current?.abort(); stopRequest.current = null
   }, [stop])
   const supply = useSupply(route, preferences, locale)
-  const supplyVisible = Boolean(!stop && !mapPick && route && supply.open && !plannerOpen && !editing && !ride.route && !showSaved && !rideSetup && !routeDetailsExpanded)
+  const supplyVisible = Boolean(!stop && !mapPick && route && routeTab === 'supply' && supply.open && !plannerOpen && !ride.route && !showSaved && !rideSetup)
   const [stopSnapshots, setStopSnapshots] = useState(new Map<string, PlannedRoute>())
   const stopKey = (value: PlannedRoute) => `${value.id}:${JSON.stringify(value.waypoints)}`
   const beforeStop = route && waypointHistory.past.length ? stopSnapshots.get(`${route.id}:${JSON.stringify(waypointHistory.past.at(-1))}`) : undefined
@@ -150,13 +147,16 @@ export function PlannerApp() {
   function applyStop(candidate: PlannedRoute) {
     if (!route) return
     setStopSnapshots((current) => { const next = new Map(current); next.set(stopKey(route), route); next.set(stopKey(candidate), candidate); if (next.size > 40) next.delete(next.keys().next().value!); return next })
-    dispatchWaypoints({ type: 'commit', waypoints: candidate.waypoints }); setRoute({ ...candidate, name: route.name, description: route.description, serverVersion: route.serverVersion, favorite: route.favorite }); supply.close(); closeStop()
+    dispatchWaypoints({ type: 'commit', waypoints: candidate.waypoints }); setRoute({ ...candidate, name: route.name, description: route.description, serverVersion: route.serverVersion, favorite: route.favorite }); supply.close(); closeStop(); if (routeTab === 'supply') supply.show()
+    setActiveProfileIndex(null)
+    if (routeTab === 'waypoints') setSelectedWaypointId(candidate.waypoints.find((point) => !route.waypoints.some((old) => old.id === point.id))?.id ?? null)
     setNotice(locale === 'de' ? 'Stopp eingefügt. Die Route ist noch nicht gespeichert.' : 'Stop added. The route has not been saved yet.')
   }
-  const [waypointEditorOpen, setWaypointEditorOpen] = useState(false)
   const [selectedWaypointId, setSelectedWaypointId] = useState<string | null>(null)
   const [focusWarnings, setFocusWarnings] = useState(false)
+  useEffect(() => { if (routeBodyRef.current) routeBodyRef.current.scrollTop = 0 }, [routeTab, supply.selected?.id, supply.quote?.value])
   const gpxInputRef = useRef<HTMLInputElement>(null)
+  const routeBodyRef = useRef<HTMLDivElement>(null)
   const [persistenceState, setPersistenceState] = useState<'checking' | 'server' | 'local'>('checking')
   const [historyRouteId, setHistoryRouteId] = useState<string | null>(null)
   const [routeVersions, setRouteVersions] = useState<RouteVersion[]>([])
@@ -251,7 +251,7 @@ export function PlannerApp() {
       setRouteSyncStates({})
       activeRouteRef.current = null
       historyLoadRef.current++; setHistoryRouteId(null); setRouteVersions([])
-      routeRequestRef.current?.abort(); routeRequestRef.current = null; setIsPlanning(false); setRoute(null); setSavedRoutes([]); setHomePoint(null); setShowSaved(false); setAccountAuthenticated(false)
+      routeRequestRef.current?.abort(); routeRequestRef.current = null; setIsPlanning(false); setRoute(null); setSavedRoutes([]); setHomePoint(null); setShowSaved(false); setAccountAuthenticated(false); setPlannerOpen(true); setRouteTab('overview'); setStopDraft(null)
       dispatchWaypoints({ type: 'reset' }); storageKeyRef.current = `${STORAGE_KEY_PREFIX}.offline`; setPersistenceState('checking')
       void loadCloudState(false)
     }
@@ -269,8 +269,9 @@ export function PlannerApp() {
   }
 
   async function previewStop(place: { label: string; coordinate: [number, number] }) {
-    if (!stop || stopRequest.current || stop.source.waypoints.length >= 20) return false
-    const source = stop.source
+    const source = stop?.source ?? route
+    if (!source || isPlanning || stopRequest.current || source.waypoints.length >= 20) return false
+    const previousStep = stop?.step ?? 'search'
     const controller = new AbortController()
     stopRequest.current = controller
     setStopDraft({ source, step: 'preview', busy: true })
@@ -297,7 +298,7 @@ export function PlannerApp() {
     } catch (error) {
       if (stopRequest.current !== controller || controller.signal.aborted) return false
       const code = error instanceof TypeError ? 'ROUTER_UNAVAILABLE' : error instanceof Error ? error.name === 'TimeoutError' ? 'ROUTER_TIMEOUT' : error.message : 'ROUTE_FAILED'
-      setStopDraft({ source, step: stop.step, error: routingErrorMessage(code, locale) })
+      setStopDraft({ source, step: previousStep, error: routingErrorMessage(code, locale) })
       return false
     } finally {
       if (stopRequest.current === controller) stopRequest.current = null
@@ -317,6 +318,7 @@ export function PlannerApp() {
       return
     }
     if (route && !editing) return
+    if (waypoints.length >= 20) return
     setNotice(null)
     let next: Waypoint[]
     if (!waypoints.some((point) => point.kind === 'start')) next = [{ id: crypto.randomUUID(), coordinate: [longitude, latitude], label: copy.start, kind: 'start' }]
@@ -343,6 +345,7 @@ export function PlannerApp() {
       const planned = parsed.data
       if (routeRequestRef.current !== controller) return
       routeSheet.expand()
+      if (!preserveExisting) setRouteTab('overview')
       setRoute((current) => preserveExisting && current ? { ...planned, id: current.id, name: current.name, description: current.description, createdAt: current.createdAt, updatedAt: current.updatedAt, favorite: current.favorite, serverVersion: current.serverVersion } : planned)
       dispatchWaypoints({ type: preserveExisting ? 'replace' : 'reset', waypoints: planned.waypoints })
       setActiveProfileIndex(null); setPlannerOpen(false)
@@ -363,24 +366,35 @@ export function PlannerApp() {
 
   async function planRoute() { if (await confirmDiscard()) await requestRoute(waypoints, false) }
 
-  function startEditing() { if (!route) return; setEditingRouteId(route.id); setPlannerOpen(false); setRouteDetailsExpanded(false); setNotice(null); window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.edit-waypoints-button')?.focus()) }
-  function finishEditing() { if (isPlanning) return; setEditingRouteId(null); setWaypointEditorOpen(false); window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.edit-route-button')?.focus()) }
-  function openWaypointEditor(id: string | null = null) { setSelectedWaypointId(id); setWaypointEditorOpen(true); setNotice(null) }
+  function selectRouteTab(tab: typeof routeTab) {
+    if (!route || isPlanning) return
+    closeStop(); setMapPick(null); setPlannerOpen(false); setFocusWarnings(false)
+    setNotice(null); setRouteTab(tab); routeSheet.expand()
+    if (tab === 'supply' && (routeTab !== 'supply' || !supply.open)) supply.show()
+    else if (tab === 'supply') return
+    else supply.close()
+    if (tab !== 'waypoints') setSelectedWaypointId(null)
+  }
+  function startEditing() { selectRouteTab('waypoints') }
+  function openWaypointEditor(id: string | null = null) { selectRouteTab('waypoints'); setSelectedWaypointId(id) }
+  function openSupplyFor(id: string) { if (!route || isPlanning || stop) return; selectRouteTab('supply'); supply.select(id) }
+  function beginStop(step: 'search' | 'map' = 'search') {
+    if (!route || isPlanning || route.waypoints.length >= 20) return
+    supply.close(); setNotice(null); setPlannerOpen(false); setStopDraft({ source: route, step })
+  }
+  function pickPlace(kind: 'start' | 'end') {
+    setMapPick(kind); setPlannerOpen(false)
+    window.requestAnimationFrame(() => document.querySelector<HTMLCanvasElement>('.maplibregl-canvas')?.focus())
+  }
+  function openPlanning() { closeStop(); supply.close(); cancelPlanning(); setMapPick(null); setShowSaved(false); setPlannerOpen(true) }
+  function openLibrary() { closeStop(); setShowSaved(true) }
   async function changeEditorPoint(id: string, place: { label: string; coordinate: [number, number] }) {
     const next = waypoints.map((point) => point.id === id ? { ...point, ...place } : point)
     dispatchWaypoints({ type: 'commit', waypoints: next })
     return Boolean(await requestRoute(next, true))
   }
   async function addEditorPoint(place: { label: string; coordinate: [number, number] }) {
-    if (waypoints.length >= 20) return false
-    const point: Waypoint = { id: crypto.randomUUID(), ...place, kind: 'via' }
-    const next = [...waypoints]
-    const end = next.findIndex((point) => point.kind === 'end')
-    next.splice(end < 0 ? next.length : end, 0, point)
-    dispatchWaypoints({ type: 'commit', waypoints: next })
-    const success = Boolean(await requestRoute(next, true))
-    if (success) setSelectedWaypointId(point.id)
-    return success
+    return previewStop(place)
   }
   function reorderEditorPoint(id: string, direction: -1 | 1) {
     const editable = waypoints.filter((point) => point.kind === 'via' || point.kind === 'shaping')
@@ -390,8 +404,7 @@ export function PlannerApp() {
     ;[next[from], next[to]] = [next[to], next[from]]
     dispatchWaypoints({ type: 'commit', waypoints: next }); void requestRoute(next, true)
   }
-  function openWarnings() { setFocusWarnings(true); setRouteDetailsExpanded(true); setShowRouteDetails(true); setPlannerOpen(false) }
-  function toggleExpandedDetails() { const expanded = !routeDetailsExpanded; setFocusWarnings(false); setRouteDetailsExpanded(expanded); if (expanded) { setShowRouteDetails(true); setPlannerOpen(false) } }
+  function openWarnings() { selectRouteTab('details'); setFocusWarnings(true) }
 
   function handleWaypointMove(id: string, longitude: number, latitude: number) {
     const next = waypoints.map((point) => point.id === id ? { ...point, coordinate: [longitude, latitude] as [number, number] } : point)
@@ -400,7 +413,7 @@ export function PlannerApp() {
   }
 
   function handleRouteShape(longitude: number, latitude: number, insertionIndex: number) {
-    if (!route) return
+    if (!route || waypoints.length >= 20) return
     const shapingCount = waypoints.filter((point) => point.kind === 'shaping').length + 1
     const point: Waypoint = { id: crypto.randomUUID(), coordinate: [longitude, latitude], label: `${locale === 'de' ? 'Anpassung' : 'Adjustment'} ${shapingCount}`, kind: 'shaping' }
     const next = [...waypoints]; next.splice(insertionIndex, 0, point)
@@ -476,7 +489,7 @@ export function PlannerApp() {
       if (identityEpoch !== cloudLoadRef.current) return
       if (!response.ok && response.status !== 404) throw new Error('DELETE_FAILED')
       persistSaved(savedRoutes.filter((item) => item.id !== id)); setPendingDelete(null); setHistoryRouteId(null)
-      if (route?.id === id) setRoute(null)
+      if (route?.id === id) { setRoute(null); setRouteTab('overview'); setPlannerOpen(true) }
     } catch { setNotice(locale === 'de' ? 'Löschen fehlgeschlagen. Die Route bleibt erhalten. Bitte erneut versuchen.' : 'Delete failed. Your route is still here. Please try again.') }
   }
 
@@ -518,8 +531,8 @@ export function PlannerApp() {
     setSaving(false)
   }
 
-  function cancelPlanning() { if (routeRequestRef.current && activeRouteRef.current) dispatchWaypoints({ type: 'rollback', waypoints: activeRouteRef.current.waypoints }); routeRequestRef.current?.abort(); routeRequestRef.current = null; setIsPlanning(false); setActiveProfileIndex(null); setEditingRouteId(null); setWaypointEditorOpen(false) }
-  async function reset() { if (!(await confirmDiscard())) return; cancelPlanning(); setMapPick(null); setRoute(null); dispatchWaypoints({ type: 'reset' }); setNotice(null); setSyncConflict(false); setPlannerOpen(true); setRouteDetailsExpanded(false); const defaults = accountDefaultsRef.current; setProfile(defaults.profile); setDistance(defaults.distanceKm); setPreferences({ surface: defaults.surface, climbing: defaults.climbing, safety: defaults.safety }) }
+  function cancelPlanning() { closeStop(); supply.close(); if (routeRequestRef.current && activeRouteRef.current) dispatchWaypoints({ type: 'rollback', waypoints: activeRouteRef.current.waypoints }); routeRequestRef.current?.abort(); routeRequestRef.current = null; setIsPlanning(false); setActiveProfileIndex(null); setRouteTab('overview'); setSelectedWaypointId(null) }
+  async function reset() { if (!(await confirmDiscard())) return; cancelPlanning(); setMapPick(null); setRoute(null); supply.close(); closeStop(); dispatchWaypoints({ type: 'reset' }); setNotice(null); setSyncConflict(false); setPlannerOpen(true); const defaults = accountDefaultsRef.current; setProfile(defaults.profile); setDistance(defaults.distanceKm); setPreferences({ surface: defaults.surface, climbing: defaults.climbing, safety: defaults.safety }) }
   async function changeMode(nextMode: RouteMode) { if (nextMode === mode || !(await confirmDiscard())) return; cancelPlanning(); setMode(nextMode); setRoute(null); dispatchWaypoints({ type: 'commit', waypoints: waypoints.filter((point) => point.kind === 'start') }) }
   function closeGuide() { setShowGuide(false); try { localStorage.setItem(GUIDE_KEY, 'true') } catch { /* The guide can still be dismissed in this session. */ } }
 
@@ -600,7 +613,7 @@ export function PlannerApp() {
       setMapPick(null)
       setRoute(imported); dispatchWaypoints({ type: 'reset', waypoints: imported.waypoints }); setMode(imported.mode)
       setDistance(Math.max(5, Math.min(250, Math.round(imported.metrics.distanceKm / 5) * 5)))
-      setShowRouteDetails(true); setActiveProfileIndex(null); setPlannerOpen(false)
+      setActiveProfileIndex(null); setPlannerOpen(false)
       setNotice(de ? `„${imported.name}“ importiert.` : `Imported “${imported.name}”.`)
     } catch (error) {
       const code = error instanceof GpxImportError ? error.code : error instanceof Error ? error.message : 'invalid-xml'
@@ -618,10 +631,10 @@ export function PlannerApp() {
     }
   }
   async function openSavedRoute(saved: PlannedRoute) {
+    if (route?.id === saved.id && saving && !hasUnsavedChanges) { setShowSaved(false); setPlannerOpen(false); return }
     if (!(await confirmDiscard())) return
     cancelPlanning()
     routeSheet.expand()
-    setRouteDetailsExpanded(false)
     const editable = ensureEditableAnchors(saved)
     setMapPick(null)
     setRoute(editable); dispatchWaypoints({ type: 'reset', waypoints: editable.waypoints }); setMode(editable.mode); setProfile(editable.profile); setShowSaved(false); setPlannerOpen(false)
@@ -632,91 +645,75 @@ export function PlannerApp() {
     document.documentElement.lang = locale === 'de' ? 'de-CH' : 'en'
   }, [theme, locale])
 
-  const backPanel = stop ? 'stop' : mapPick ? 'map-pick' : rideSetup ? 'ride-setup' : ride.route ? 'ride' : waypointEditorOpen && editing ? 'waypoints' : showSaved ? 'library' : routeDetailsExpanded && compactViewport ? 'details' : showGuide ? 'guide' : supplyVisible ? 'supply' : editing ? 'editing' : compactViewport && plannerOpen && (route || waypoints.length) ? 'planning' : route && compactViewport && !routeSheet.collapsed ? 'route' : null
+  const backPanel = stop ? 'stop' : mapPick ? 'map-pick' : rideSetup ? 'ride-setup' : ride.route ? 'ride' : showSaved ? 'library' : showGuide ? 'guide' : route && !plannerOpen && routeTab !== 'overview' ? routeTab : compactViewport && plannerOpen && (route || waypoints.length) ? 'planning' : route && compactViewport && !routeSheet.collapsed ? 'route' : null
   usePanelBack(backPanel, () => {
     if (stop) closeStop()
     else if (mapPick) { setMapPick(null); setPlannerOpen(true) }
     else if (rideSetup) setRideSetup(false)
     else if (ride.route) ride.stop()
-    else if (waypointEditorOpen && editing) setWaypointEditorOpen(false)
-    else if (showSaved) setShowSaved(false)
-    else if (routeDetailsExpanded && compactViewport) setRouteDetailsExpanded(false)
+    else if (showSaved) { setShowSaved(false); if (routeTab === 'supply' && route && !supply.open) supply.show() }
     else if (showGuide) closeGuide()
-    else if (supplyVisible) supply.close()
-    else if (editing) { if (isPlanning) cancelPlanning(); setEditingRouteId(null) }
+    else if (route && !plannerOpen && routeTab !== 'overview') { if (isPlanning) cancelPlanning(); else selectRouteTab('overview') }
     else if (plannerOpen) setPlannerOpen(false)
     else if (route && compactViewport) routeSheet.collapse()
   })
-  useEffect(() => {
-    if (!editing) return
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="alertdialog"]') && !isPlanning) {
-        setEditingRouteId(null)
-        window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.edit-route-button')?.focus())
-      }
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [editing, isPlanning])
 
   const routeDescription = route && <textarea className="route-description-input" value={route.description ?? ''} maxLength={300} rows={1} placeholder={locale === 'de' ? 'Beschreibung hinzufügen …' : 'Add a description …'} aria-label={locale === 'de' ? 'Routenbeschreibung' : 'Route description'} onChange={(event) => setRoute({ ...route, description: event.target.value })} />
 
-  return <main id="planner" className={`app-shell theme-${theme} ${ride.route ? 'is-riding' : ''} ${editing ? 'is-editing' : ''} ${editing && waypointEditorOpen ? 'has-waypoint-editor' : ''} ${supplyVisible ? 'has-supply-panel' : ''} ${plannerOpen ? 'has-planner' : ''} ${route && routeDetailsExpanded && !compactViewport ? 'has-expanded-route' : ''}`}>
-    <a href="#planner-controls" className="skip-link">{locale === 'de' ? 'Zur Routenplanung' : 'Skip to route planning'}</a>
-    <MapCanvas theme={theme} activeRoute={ride.route ?? stop?.candidate ?? (supplyVisible ? supply.quote?.value?.route : null) ?? route} previewSegment={supplyVisible ? supply.quote?.value?.segment : undefined} comparisonRoute={stop?.candidate || (supplyVisible && supply.quote?.value) ? route : null} savedRoutes={savedRoutes} waypoints={ride.route?.waypoints ?? stop?.candidate?.waypoints ?? (supplyVisible ? supply.quote?.value?.route.waypoints : undefined) ?? waypoints} onMapClick={handleMapClick} onWaypointMove={handleWaypointMove} onRouteShape={handleRouteShape} activeProfileIndex={supplyVisible && supply.quote?.value ? null : activeProfileIndex} onActiveProfileIndexChange={setActiveProfileIndex} locale={locale} riding={Boolean(ride.route)} rideFix={ride.fresh ? ride.fix : null} following={ride.following} onFollowChange={ride.setFollowing} pickingPoint={Boolean(mapPick || stop?.step === 'map')} editing={!mapPick && (editing || !route)} onWaypointSelect={openWaypointEditor} supplyPois={supply.enabled && !editing && !ride.route ? supply.result?.pois : undefined} onSupplySelect={supply.select} />
+  const de = locale === 'de'
+  const routeTabs = [ ['overview', de ? 'Übersicht' : 'Overview'], ['waypoints', de ? 'Wegpunkte' : 'Waypoints'], ['supply', de ? 'Versorgung' : 'Supplies'], ['details', de ? 'Details' : 'Details'] ] as const
+  const previewSupply = supplyVisible ? supply.quote?.value : undefined
+  const supplyDetail = Boolean(supplyVisible && supply.selected)
+  const displayRoute = previewSupply?.route ?? route
+  const navigationVisible = !ride.route && !stop && !mapPick
+  const routeFooter = route && <RouteActions key={route.id} route={route} locale={locale} saving={saving} saved={Boolean(persistedRoute)} canShare={Boolean(persistedRoute?.serverVersion && accountAuthenticated)} compact={compactViewport} onSave={saveRoute} onReset={reset} onSettings={openPlanning} onRide={compactViewport ? () => { supply.close(); setRouteTab('overview'); setRideSetup(true) } : undefined} disabled={isPlanning} />
+
+  return <main id="planner" className={`app-shell workspace-v1 theme-${theme} ${ride.route ? 'is-riding' : ''} ${editing ? 'is-editing' : ''} ${plannerOpen ? 'has-planner' : ''} ${navigationVisible ? 'has-workspace-nav' : ''}`}>
+    <a href="#planner-controls" className="skip-link">{de ? 'Zur Routenplanung' : 'Skip to route planning'}</a>
+    <MapCanvas theme={theme} activeRoute={ride.route ?? stop?.candidate ?? previewSupply?.route ?? route} previewSegment={previewSupply?.segment} comparisonRoute={stop?.candidate || previewSupply ? route : null} savedRoutes={savedRoutes} waypoints={ride.route?.waypoints ?? stop?.candidate?.waypoints ?? previewSupply?.route.waypoints ?? waypoints} onMapClick={handleMapClick} onWaypointMove={handleWaypointMove} onRouteShape={handleRouteShape} activeProfileIndex={previewSupply ? null : activeProfileIndex} onActiveProfileIndexChange={setActiveProfileIndex} locale={locale} riding={Boolean(ride.route)} rideFix={ride.fresh ? ride.fix : null} following={ride.following} onFollowChange={ride.setFollowing} pickingPoint={Boolean(mapPick || stop?.step === 'map')} editing={!mapPick && !stop && (editing || !route)} onWaypointSelect={openWaypointEditor} supplyPois={supply.enabled && !editing && !ride.route && !stop ? supply.result?.pois : undefined} onSupplySelect={openSupplyFor} onSavedRouteSelect={(id) => { const saved = savedRoutes.find((item) => item.id === id); if (saved) void openSavedRoute(saved) }} />
     <RidePanel session={ride} locale={locale} />
 
     <header className="topbar">
-      <button className="brand" onClick={reset} aria-label={locale === 'de' ? 'Velvetia Startseite' : 'Velvetia home'}>
-        <BrandLogo theme={theme} />
-      </button>
-      <span className="brand-slogan">Plan less. Ride more.</span>
-      <nav aria-label={locale === 'de' ? 'Hauptnavigation' : 'Main navigation'}>
-        <button className={`nav-button ${!showSaved ? 'is-active' : ''}`} onClick={() => { closeStop(); cancelPlanning(); setShowSaved(false); setPlannerOpen(true) }}><RouteIcon size={18} /> {copy.planner}</button>
-        <button className="nav-button" onClick={() => { closeStop(); setShowSaved(true) }}><Bookmark size={18} /> {copy.saved}<span className="count">{savedRoutes.length}</span></button>
-      </nav>
+      <button className="brand" onClick={reset} aria-label={de ? 'Velvetia Startseite' : 'Velvetia home'}><BrandLogo theme={theme} /></button>
       <div className="topbar-actions">
-        <AccountMenu locale={locale} />
-        <button className="icon-button mobile-saved-button" onClick={() => { closeStop(); setShowSaved(true) }} aria-label={copy.saved}><Bookmark size={18} /><span className="count">{savedRoutes.length}</span></button>
-        <button className="icon-button labelled" onClick={() => setShowGuide(true)}><CircleHelp size={19} /><span>{copy.guide}</span></button>
-        <Button variant="icon" className="desktop-setting" onClick={toggleTheme} aria-label={theme === 'light' ? (locale === 'de' ? 'Dunkles Design' : 'Dark theme') : (locale === 'de' ? 'Helles Design' : 'Light theme')}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</Button>
-        <Button variant="icon" className="desktop-setting" onClick={() => setLocale(locale === 'de' ? 'en' : 'de')} aria-label={locale === 'de' ? 'Sprache wechseln' : 'Switch language'}><Languages size={19} /><b>{locale.toUpperCase()}</b></Button>
-        <MobileAppMenu locale={locale} theme={theme} onTheme={toggleTheme} onLanguage={() => setLocale(locale === 'de' ? 'en' : 'de')} onGuide={() => setShowGuide(true)} />
+        <Button variant="icon" className="desktop-setting" onClick={toggleTheme} aria-label={theme === 'light' ? (de ? 'Dunkles Design' : 'Dark theme') : (de ? 'Helles Design' : 'Light theme')}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</Button>
+        <Button variant="icon" className="desktop-setting" onClick={() => setLocale(de ? 'en' : 'de')} aria-label={de ? 'Sprache wechseln' : 'Switch language'}><Languages size={19} /><b>{locale.toUpperCase()}</b></Button>
+        <Button variant="icon" className="desktop-setting" onClick={() => setShowGuide(true)} aria-label={copy.guide}><CircleHelp size={19} /></Button>
+        <MobileAppMenu locale={locale} theme={theme} onTheme={toggleTheme} onLanguage={() => setLocale(de ? 'en' : 'de')} onGuide={() => setShowGuide(true)} />
       </div>
     </header>
-
-    <button className={`mobile-panel-toggle ${plannerOpen ? 'is-panel-open' : ''}`} aria-expanded={plannerOpen} aria-controls="planner-controls" onClick={() => { closeStop(); setMapPick(null); setPlannerOpen(!plannerOpen) }} aria-label={plannerOpen ? (locale === 'de' ? 'Planungsmenü schliessen' : 'Close planning menu') : (locale === 'de' ? 'Planungsmenü öffnen' : 'Open planning menu')}><SlidersHorizontal size={17} aria-hidden="true" /><span>{locale === 'de' ? 'Planung' : 'Plan'}</span><ChevronDown className="panel-toggle-chevron" size={14} aria-hidden="true" /></button>
-
-    {route && !ride.route && !stop && !mapPick ? <div className="route-edit-hint" role="toolbar" aria-label={locale === 'de' ? 'Routenbearbeitung' : 'Route editing'}>{editing ? <><span className="edit-mode-label">{locale === 'de' ? 'Bearbeiten' : 'Editing'}</span><Button className="edit-waypoints-button" onClick={() => openWaypointEditor()}><ListOrdered size={17} />{locale === 'de' ? 'Wegpunkte' : 'Waypoints'}</Button><Button variant="icon" disabled={!waypointHistory.past.length || isPlanning} onClick={undoWaypoints} aria-label={locale === 'de' ? 'Rückgängig' : 'Undo'}><Undo2 size={17} /></Button><Button variant="icon" disabled={!waypointHistory.future.length || isPlanning} onClick={redoWaypoints} aria-label={locale === 'de' ? 'Wiederholen' : 'Redo'}><Redo2 size={17} /></Button><Button variant="primary" disabled={isPlanning} onClick={finishEditing}>{locale === 'de' ? 'Fertig' : 'Done'}</Button></> : <><Button className="edit-route-button" onClick={() => { supply.close(); startEditing() }}><Pencil size={17} />{locale === 'de' ? 'Route bearbeiten' : 'Edit route'}</Button><Button variant="icon" className="supply-toggle" disabled={isPlanning} aria-label={locale === 'de' ? 'Versorgung entlang der Route' : 'Supplies along the route'} aria-pressed={supply.enabled} onClick={() => { setPlannerOpen(false); setRouteDetailsExpanded(false); setNotice(null); supply.show() }}><Droplets size={19} /></Button></>}</div> : null}
-    {editing && !ride.route && <p className="edit-instruction" role="note">{locale === 'de' ? 'Linie antippen oder ziehen. Punkte zum Ändern antippen. Danach die Route speichern.' : 'Tap or drag the line. Tap points to change them. Save the route when finished.'}</p>}
+    <nav className="workspace-navigation" aria-label={de ? 'Hauptnavigation' : 'Main navigation'} hidden={!navigationVisible}>
+      <button className={`workspace-nav-button ${!showSaved ? 'is-active' : ''}`} aria-current={!showSaved ? 'page' : undefined} onClick={() => { if (route) { setPlannerOpen(false); setShowSaved(false); selectRouteTab('overview') } else openPlanning() }}><RouteIcon size={21} />{de ? 'Planen' : 'Plan'}</button>
+      <button className={`workspace-nav-button mobile-saved-button ${showSaved ? 'is-active' : ''}`} aria-current={showSaved ? 'page' : undefined} onClick={openLibrary}><Bookmark size={21} />{copy.saved}</button>
+      <AccountMenu locale={locale} navigation />
+    </nav>
+    {!plannerOpen && !route && !mapPick && <Button className="new-plan-toggle" aria-label={de ? 'Planungsmenü öffnen' : 'Open planning menu'} onClick={openPlanning}><SlidersHorizontal size={18} />{de ? 'Planung öffnen' : 'Open planner'}</Button>}
 
     {mapPick && <div className="map-pick-prompt">
       <p role="status">{mapPick === 'start' ? (locale === 'de' ? 'Tippe auf den Startpunkt.' : 'Tap your start point.') : (locale === 'de' ? 'Tippe auf den Zielpunkt.' : 'Tap your destination.')}</p>
       <Button onClick={() => { setMapPick(null); setPlannerOpen(true) }}>{locale === 'de' ? 'Zurück zur Planung' : 'Back to planning'}</Button>
     </div>}
 
-    <PlannerPanel key={String(plannerOpen)} open={plannerOpen} compact={compactViewport} locale={locale} onClose={() => setPlannerOpen(false)}>
-      <div className="panel-intro"><h1>{locale === 'de' ? 'Wohin möchtest du fahren?' : 'Where do you want to ride?'}</h1><p>{locale === 'de' ? 'Plane eine Velotour in der Schweiz. Wähle zuerst deinen Startort.' : 'Plan a bike ride in Switzerland. Start by choosing where to set off.'}</p></div>
+    <PlannerPanel open={plannerOpen && !mapPick} compact={compactViewport} locale={locale} onClose={() => setPlannerOpen(false)} footer={<>
+      <Button variant="primary" className="plan-button" onClick={planRoute} busy={isPlanning}>{isPlanning ? copy.planning : copy.calculate}</Button>
+      {isPlanning ? <Button onClick={cancelPlanning}>{de ? 'Abbrechen' : 'Cancel'}</Button> : <Button className="import-button" aria-label={de ? 'GPX importieren' : 'Import GPX'} onClick={() => gpxInputRef.current?.click()}><FileUp size={17} />GPX</Button>}
+      <input ref={gpxInputRef} className="sr-only" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" aria-label={de ? 'GPX-Datei auswählen' : 'Choose GPX file'} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importGpx(file) }} />
+    </>}>
+      <div className="panel-intro"><h1>{de ? 'Deine nächste Tour' : 'Your next ride'}</h1>{route && <Button variant="text" onClick={() => setPlannerOpen(false)}><ArrowLeft size={16} />{de ? 'Zur Route' : 'Back to route'}</Button>}</div>
 
       <section className="form-section">
-        <div className="section-heading"><h2>{copy.start}</h2></div>
-        <div className="place-searches">
-          <PlaceSearch kind="start" locale={locale} value={startPoint?.label} onSelect={(place) => selectPlace('start', place)} onClear={() => clearPlace('start')} />
-        </div>
-        <div className="segmented-control" aria-label={locale === 'de' ? 'Routentyp' : 'Route type'}>
+        <div className="segmented-control" aria-label={de ? 'Routentyp' : 'Route type'}>
           <button className={mode === 'round-trip' ? 'is-active' : ''} aria-pressed={mode === 'round-trip'} onClick={() => changeMode('round-trip')}>{copy.roundTrip}</button>
-          <button className={mode === 'one-way' ? 'is-active' : ''} aria-pressed={mode === 'one-way'} onClick={() => changeMode('one-way')}>{copy.oneWay}</button>
+          <button className={mode === 'one-way' ? 'is-active' : ''} aria-pressed={mode === 'one-way'} onClick={() => changeMode('one-way')}>{de ? 'Von A nach B' : 'From A to B'}</button>
         </div>
-        {mode === 'one-way' && <PlaceSearch kind="end" locale={locale} value={endPoint?.label} onSelect={(place) => selectPlace('end', place)} onClear={() => clearPlace('end')} />}
+        <div className="place-searches">
+          <PlaceSearch kind="start" locale={locale} value={startPoint?.label} onSelect={(place) => selectPlace('start', place)} onClear={() => clearPlace('start')} onMapPick={() => pickPlace('start')} />
+          {mode === 'one-way' && <PlaceSearch kind="end" locale={locale} value={endPoint?.label} onSelect={(place) => selectPlace('end', place)} onClear={() => clearPlace('end')} onMapPick={() => pickPlace('end')} />}
+        </div>
         {accountAuthenticated && <div className="home-point-actions">
           {homePoint ? <button type="button" className="home-point-use" onClick={useHomeAsStart}><Home size={16} /><span><b>{locale === 'de' ? 'Zuhause' : 'Home'}</b><small>{homePoint.label}</small></span></button> : <span className="home-point-empty"><Home size={15} />{locale === 'de' ? 'Noch kein Zuhause gespeichert' : 'No home saved yet'}</span>}
           {startPoint && <button type="button" className="home-point-save" onClick={() => void saveCurrentStartAsHome()} disabled={homePending}><Star size={14} />{homePending ? (locale === 'de' ? 'Speichert …' : 'Saving …') : homePoint ? (locale === 'de' ? 'Zuhause aktualisieren' : 'Update home') : (locale === 'de' ? 'Als Zuhause speichern' : 'Save as home')}</button>}
         </div>}
-        <Button variant="text" className="map-prompt" onClick={() => {
-          setMapPick(mode === 'one-way' && startPoint && !endPoint ? 'end' : 'start')
-          setPlannerOpen(false)
-          window.requestAnimationFrame(() => document.querySelector<HTMLCanvasElement>('.maplibregl-canvas')?.focus())
-        }}><MapPin size={17} />{mode === 'one-way' && startPoint && !endPoint ? (locale === 'de' ? 'Ziel auf Karte wählen' : 'Choose destination on map') : (locale === 'de' ? 'Start auf Karte wählen' : 'Choose start on map')}</Button>
         {extraWaypoints.length > 0 && <div className="location-list">{extraWaypoints.map((point) => <div className="location-row" key={point.id}>
           <span className={`location-dot ${point.kind}`} /><span>{point.label}</span>
           <button onClick={() => removeWaypoint(point.id)} aria-label={`${point.label} ${locale === 'de' ? 'entfernen' : 'remove'}`}><X size={14} /></button>
@@ -727,17 +724,17 @@ export function PlannerApp() {
         </div>}
       </section>
 
-      <section className="form-section">
-        <div className="section-heading"><h2>{copy.bike}</h2></div>
-        <div className="profile-grid">{profiles.map(({ id, icon: Icon }) => <button key={id} className={profile === id ? 'profile-card is-active' : 'profile-card'} aria-pressed={profile === id} onClick={() => { cancelPlanning(); setProfile(id) }}><Icon size={21} /><span>{copy[id]}</span>{profile === id && <Check size={15} />}</button>)}</div>
-        {genericRouter && <p className="preview-note">{locale === 'de' ? 'Aktuell ist ein allgemeines Fahrradprofil aktiv. Fahrradtyp und erweiterte Wünsche ändern den Verlauf bei diesem Router nicht.' : 'A general bicycle profile is currently active. Bike type and advanced preferences do not change the route with this router.'}</p>}
-      </section>
-
       {mode === 'round-trip' && <section className="form-section distance-section">
         <div className="section-heading"><h2>{copy.distance}</h2><strong>{distance} km</strong></div>
         <input type="range" min="5" max="250" step="5" value={distance} onChange={(event) => { cancelPlanning(); setDistance(Number(event.target.value)) }} aria-label={`${copy.distance}: ${distance} km`} />
         <div className="range-labels"><span>5 km</span><span>250 km</span></div>
       </section>}
+
+      <section className="form-section">
+        <div className="section-heading"><h2>{copy.bike}</h2></div>
+        <div className="profile-grid">{profiles.map(({ id, icon: Icon }) => <button key={id} className={profile === id ? 'profile-card is-active' : 'profile-card'} aria-pressed={profile === id} onClick={() => { cancelPlanning(); setProfile(id) }}><Icon size={21} /><span>{copy[id]}</span>{profile === id && <Check size={15} />}</button>)}</div>
+        {genericRouter && <p className="preview-note">{locale === 'de' ? 'Aktuell ist ein allgemeines Fahrradprofil aktiv. Fahrradtyp und erweiterte Wünsche ändern den Verlauf bei diesem Router nicht.' : 'A general bicycle profile is currently active. Bike type and advanced preferences do not change the route with this router.'}</p>}
+      </section>
 
       <button className={`advanced-button ${showAdvanced ? 'is-open' : ''}`} onClick={() => setShowAdvanced(!showAdvanced)} aria-expanded={showAdvanced}>{locale === 'de' ? 'Erweiterte Wünsche' : 'Advanced preferences'} <ChevronDown size={17} /></button>
       {showAdvanced && <div className="advanced-panel">
@@ -753,44 +750,33 @@ export function PlannerApp() {
       </div>}
       <section className="planning-supply" aria-label={locale === 'de' ? 'Verpflegung' : 'Supplies'}>
         <label className="planning-supply-toggle"><Droplets size={18} /><span>{locale === 'de' ? 'Verpflegung auf der Karte' : 'Supplies on the map'}</span><input type="checkbox" checked={supply.enabled} onChange={(event) => supply.setEnabled(event.target.checked)} /></label>
-        {supply.enabled && <><SupplyCategoryPicker locale={locale} selected={supply.categories} onToggle={supply.toggleCategory} /><p>{route ? (locale === 'de' ? 'Orte entlang der aktuellen Route.' : 'Places along the current route.') : (locale === 'de' ? 'Wird nach der Routenberechnung angezeigt.' : 'Shown once your route has been calculated.')}</p>{route && <Button variant="text" onClick={() => { setPlannerOpen(false); setRouteDetailsExpanded(false); setNotice(null); supply.show() }}>{locale === 'de' ? 'Orte und Zwischenstopps ansehen' : 'View places and stops'}</Button>}</>}
+        {supply.enabled && <><SupplyCategoryPicker locale={locale} selected={supply.categories} onToggle={supply.toggleCategory} /><p>{route ? (locale === 'de' ? 'Orte entlang der aktuellen Route.' : 'Places along the current route.') : (locale === 'de' ? 'Wird nach der Routenberechnung angezeigt.' : 'Shown once your route has been calculated.')}</p>{route && <Button variant="text" onClick={() => selectRouteTab('supply')}>{locale === 'de' ? 'Orte und Zwischenstopps ansehen' : 'View places and stops'}</Button>}</>}
       </section>
-      <div className="planner-footer">
-      <Button variant="primary" className="plan-button" onClick={planRoute} disabled={isPlanning}>{isPlanning ? <><span className="spinner" />{copy.planning}</> : copy.calculate}</Button>
-      <Button variant="text" className="import-button" onClick={() => gpxInputRef.current?.click()}><FileUp size={16} />{locale === 'de' ? 'GPX importieren' : 'Import GPX'}</Button>
-      <input ref={gpxInputRef} className="sr-only" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" aria-label={locale === 'de' ? 'GPX-Datei auswählen' : 'Choose GPX file'} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importGpx(file) }} />
-      </div>
     </PlannerPanel>
 
-    {route && !stop && !mapPick && <section className={`route-summary ${routeDetailsExpanded && !compactViewport ? 'is-expanded' : ''} ${summarySheet.collapsed ? 'is-peek' : ''}`} style={summarySheet.style} aria-label={locale === 'de' ? 'Routenzusammenfassung' : 'Route summary'}>
-      {compactViewport && <MapSheetHeader sheet={summarySheet} title={editing ? (locale === 'de' ? 'Route bearbeiten' : 'Edit route') : (locale === 'de' ? 'Deine Route' : 'Your route')} subject={editing ? (locale === 'de' ? 'Bearbeitung' : 'Editing') : 'Route'} contentId="editor-summary-scroll" locale={locale} minimal={!editing} />}
-      <div className="editor-summary-scroll-frame"><div id="editor-summary-scroll" className="editor-summary-scroll" inert={summarySheet.collapsed}>
-      <div className="route-summary-head"><div>
-        <div className="route-title-edit"><input id="route-name" className="route-name-input" value={route.name} maxLength={80} required aria-invalid={!route.name.trim()} aria-describedby={!route.name.trim() ? 'route-name-error' : undefined} aria-label={locale === 'de' ? 'Routenname' : 'Route name'} onBlur={(event) => { event.currentTarget.scrollLeft = 0 }} onChange={(event) => setRoute({ ...route, name: event.target.value })} /><Pencil size={15} aria-hidden="true" /></div>
-        {!route.name.trim() && <p id="route-name-error" className="field-error">{locale === 'de' ? 'Gib der Route einen Namen, bevor du sie speicherst.' : 'Name the route before saving it.'}</p>}
-        {!compactViewport && routeDescription}
-      </div><div className="route-statuses">
-        <span data-state={currentSyncState} className={`save-status ${hasUnsavedChanges ? 'is-dirty' : ''}`}>{saveStatus}</span>
-        <span className={`preview-badge ${route.metrics.confidence === 'verified' ? 'is-verified' : ''}`}>{isGpxImport ? 'GPX Import' : route.metrics.confidence === 'verified' ? (locale === 'de' ? 'OSM-Routing' : 'OSM routing') : copy.preview}</span>
-        <button className="route-expand-toggle" onClick={toggleExpandedDetails} aria-pressed={routeDetailsExpanded} aria-label={routeDetailsExpanded ? (locale === 'de' ? 'Kompakte Detailansicht' : 'Compact detail view') : (locale === 'de' ? compactViewport ? 'Alle Routendetails öffnen' : 'Grosse Detailansicht neben der Karte' : compactViewport ? 'Open all route details' : 'Large detail view beside the map')}>{routeDetailsExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span>{routeDetailsExpanded ? (locale === 'de' ? 'Kompakt' : 'Compact') : (locale === 'de' ? 'Alle Details' : 'All details')}</span></button>
-        {!compactViewport && <button className={`route-detail-toggle ${showRouteDetails ? 'is-open' : ''}`} onClick={() => setShowRouteDetails(!showRouteDetails)} aria-expanded={showRouteDetails} aria-label={showRouteDetails ? (locale === 'de' ? 'Routendetails ausblenden' : 'Hide route details') : (locale === 'de' ? 'Routendetails einblenden' : 'Show route details')}><ChevronDown size={16} /><span>{showRouteDetails ? (locale === 'de' ? 'Details ausblenden' : 'Hide details') : (locale === 'de' ? 'Details anzeigen' : 'Show details')}</span></button>}
+    {route && displayRoute && !ride.route && !plannerOpen && !stop && !mapPick && <section className={`route-summary workspace-route workspace-route--${routeTab} ${routeSheet.collapsed ? 'is-peek' : ''} ${supplyDetail ? 'is-supply-detail' : ''}`} style={routeSheet.style} aria-label={de ? 'Routenzusammenfassung' : 'Route summary'}>
+      {compactViewport && <MapSheetHeader sheet={routeSheet} title={route.name} subject="Route" contentId="editor-summary-scroll" locale={locale} minimal />}
+      <div className="workspace-route-head" inert={routeSheet.collapsed} hidden={routeSheet.collapsed}>
+        <div className="route-title-edit"><input id="route-name" className="route-name-input" value={route.name} maxLength={80} required disabled={Boolean(previewSupply)} aria-invalid={!route.name.trim()} aria-describedby={!route.name.trim() ? 'route-name-error' : undefined} aria-label={de ? 'Routenname' : 'Route name'} onBlur={(event) => { event.currentTarget.scrollLeft = 0 }} onChange={(event) => setRoute({ ...route, name: event.target.value })} /><Pencil size={15} aria-hidden="true" /></div>
+        {!route.name.trim() && <p id="route-name-error" className="field-error">{de ? 'Gib der Route einen Namen, bevor du sie speicherst.' : 'Name the route before saving it.'}</p>}
+        <div className="route-statuses"><span data-state={currentSyncState} className={`save-status ${hasUnsavedChanges ? 'is-dirty' : ''}`}>{previewSupply ? (de ? 'Vorschau · lokaler Umweg' : 'Preview · local detour') : saving ? (de ? 'Wird gespeichert …' : 'Saving …') : saveStatus}</span><span className={`preview-badge ${displayRoute.metrics.confidence === 'verified' ? 'is-verified' : ''}`}>{isGpxImport ? 'GPX Import' : displayRoute.metrics.confidence === 'verified' ? copy[route.profile] : copy.preview}</span></div>
+        <RouteDetails route={displayRoute} locale={locale} speedKmh={speedKmh} activeIndex={activeProfileIndex} onActiveIndexChange={setActiveProfileIndex} overviewOnly />
+        <div className="workspace-tabs" role="group" aria-label={de ? 'Routenbereiche' : 'Route sections'}>{routeTabs.map(([tab, label]) => <button key={tab} className={tab === 'supply' ? 'supply-toggle' : tab === 'waypoints' ? 'edit-waypoints-button' : ''} aria-pressed={routeTab === tab} aria-label={tab === 'supply' ? (de ? 'Versorgung entlang der Route' : 'Supplies along the route') : undefined} disabled={isPlanning} onClick={() => selectRouteTab(tab)}>{label}</button>)}</div>
+      </div>
+      <div className="editor-summary-scroll-frame"><div ref={routeBodyRef} id="editor-summary-scroll" className="editor-summary-scroll workspace-route-body" inert={routeSheet.collapsed}>
+        {routeTab === 'overview' && <>
+          {route.warnings.length > 0 && <button className="route-warning-summary" onClick={openWarnings}><AlertTriangle size={17} />{de ? `${route.warnings.length} ${route.warnings.length === 1 ? 'Hinweis' : 'Hinweise'} zur Route` : `${route.warnings.length} route ${route.warnings.length === 1 ? 'note' : 'notes'}`}<ChevronDown size={16} /></button>}
+          <RouteDetails route={route} locale={locale} speedKmh={speedKmh} activeIndex={activeProfileIndex} onActiveIndexChange={setActiveProfileIndex} showMetrics={false} condensed />
+          <div className="workspace-pair"><Button className="add-route-stop" disabled={route.waypoints.length >= 20 || isPlanning} aria-label={de ? 'Zwischenstopp hinzufügen' : 'Add waypoint'} onClick={() => beginStop()}><Plus size={17} />{de ? 'Zwischenstopp' : 'Waypoint'}</Button><Button className="edit-route-button" disabled={isPlanning} onClick={startEditing}><Pencil size={17} />{de ? 'Route bearbeiten' : 'Edit route'}</Button></div>
+          {canUndoStop && <Button variant="text" onClick={undoWaypoints}>{de ? 'Letzten Stopp rückgängig' : 'Undo last waypoint'}</Button>}
+          <details className="route-description-disclosure"><summary>{de ? 'Routenbeschreibung' : 'Route description'}</summary>{routeDescription}</details>
+          {syncConflict && <button className="account-link" onClick={() => window.location.reload()}>{de ? 'Aktuellen Serverstand neu laden (lokale Änderungen vorher als Kopie speichern)' : 'Reload server version (save local changes as a copy first)'}</button>}
+        </>}
+        {routeTab === 'details' && <RouteDetails route={route} locale={locale} speedKmh={speedKmh} activeIndex={activeProfileIndex} onActiveIndexChange={setActiveProfileIndex} showMetrics={false} focusWarnings={focusWarnings} />}
+        {routeTab === 'waypoints' && <WaypointEditor locale={locale} waypoints={waypoints} selectedId={selectedWaypointId} onSelect={setSelectedWaypointId} busy={isPlanning} notice={notice} onChange={changeEditorPoint} onAdd={addEditorPoint} onRemove={removeWaypoint} onReorder={reorderEditorPoint} controls={<><Button className="workspace-map-add" disabled={isPlanning || waypoints.length >= 20} onClick={() => beginStop('map')}><MapPin size={17} />{de ? 'Auf Karte wählen' : 'Choose on map'}</Button><div className="workspace-edit-history"><Button disabled={!waypointHistory.past.length || isPlanning} onClick={undoWaypoints}><Undo2 size={17} />{de ? 'Rückgängig' : 'Undo'}</Button><Button disabled={!waypointHistory.future.length || isPlanning} onClick={redoWaypoints}><Redo2 size={17} />{de ? 'Wiederholen' : 'Redo'}</Button></div></>} />}
+        {routeTab === 'supply' && <SupplyPanel supply={supply} route={route} locale={locale} open={supplyVisible} onAccept={(candidate) => { if (supply.quote?.value?.route === candidate) applyStop(candidate) }} canUndo={canUndoStop} onUndo={undoWaypoints} onEditStops={() => openWaypointEditor(route.waypoints.find((point) => point.id.startsWith('supply-'))?.id)} />}
       </div></div>
-      {(compactViewport || showRouteDetails) && <RouteDetails route={route} locale={locale} speedKmh={speedKmh} activeIndex={activeProfileIndex} onActiveIndexChange={setActiveProfileIndex} overviewOnly={compactViewport} condensed={!routeDetailsExpanded || compactViewport} focusWarnings={focusWarnings && !compactViewport} />}
-      {!routeDetailsExpanded && route.warnings.length > 0 && <button className="route-warning-summary" onClick={openWarnings}>{locale === 'de' ? `${route.warnings.length} ${route.warnings.length === 1 ? 'Hinweis' : 'Hinweise'} zur Route · in den Details prüfen` : `${route.warnings.length} route ${route.warnings.length === 1 ? 'note' : 'notes'} · review in details`}</button>}
-      {!editing && <Button className="add-route-stop" disabled={isPlanning || route.waypoints.length >= 20} onClick={() => {
-        supply.close()
-        setNotice(null)
-        setRouteDetailsExpanded(false)
-        setStopDraft({ source: route, step: 'search' })
-      }}><MapPin size={17} />{locale === 'de' ? 'Zwischenstopp hinzufügen' : 'Add waypoint'}</Button>}
-      {!editing && canUndoStop && <Button variant="text" onClick={undoWaypoints}>{locale === 'de' ? 'Letzten Stopp rückgängig' : 'Undo last waypoint'}</Button>}
-      <RouteActions key={route.id} route={route} locale={locale} saving={saving} saved={Boolean(persistedRoute)} canShare={Boolean(persistedRoute?.serverVersion && accountAuthenticated)} compact={compactViewport} onSave={saveRoute} onReset={reset} onRide={compactViewport ? () => setRideSetup(true) : undefined} />
-      {compactViewport && <details key={`description-${route.id}`} className="route-description-disclosure">
-        <summary>{locale === 'de' ? 'Routenbeschreibung' : 'Route description'}</summary>
-        {routeDescription}
-      </details>}
-      {syncConflict && <button className="account-link" onClick={() => window.location.reload()}>{locale === 'de' ? 'Aktuellen Serverstand neu laden (lokale Änderungen vorher als Kopie speichern)' : 'Reload server version (save local changes as a copy first)'}</button>}
-      </div></div>
+      {!supplyDetail && <div className="workspace-route-actions" hidden={routeSheet.collapsed} inert={routeSheet.collapsed}>{isPlanning ? <Button onClick={cancelPlanning}>{de ? 'Berechnung abbrechen' : 'Cancel calculation'}</Button> : routeFooter}</div>}
     </section>}
 
     {stop?.step === 'map' && <div className="map-pick-prompt">
@@ -801,16 +787,16 @@ export function PlannerApp() {
     <AppDialog open={Boolean(stop && stop.step !== 'map')} onOpenChange={(open) => { if (!open) closeStop() }} label={locale === 'de' ? 'Zwischenstopp' : 'Waypoint'} placement="end" modal={false} className="stop-draft-panel" finalFocus={() => document.querySelector<HTMLButtonElement>('.add-route-stop') ?? false}>
       {stop && <><div className="dialog-heading">
         <h2>{stop.candidate ? (locale === 'de' ? 'Routenvorschau' : 'Route preview') : (locale === 'de' ? 'Zwischenstopp' : 'Waypoint')}</h2>
-        <Button variant="icon" aria-label={locale === 'de' ? 'Schliessen' : 'Close'} onClick={closeStop}><X size={18} /></Button>
+        <Button variant="text" onClick={closeStop}><ArrowLeft size={18} />{de ? 'Zurück' : 'Back'}</Button>
       </div>
       {stop.busy ? <p role="status">{copy.planning}</p> : stop.candidate ? <>
         <RouteDetails route={stop.candidate} locale={locale} speedKmh={null} activeIndex={null} onActiveIndexChange={setActiveProfileIndex} overviewOnly condensed />
-        <p className="preview-note">{locale === 'de' ? 'Bisher' : 'Before'} · {stop.source.metrics.distanceKm} km · {stop.source.metrics.elevationAnalyzed !== false && stop.source.metrics.elevationProfile.length > 1 ? `${stop.source.metrics.elevationGainM} m` : '—'} · {formatDuration(stop.source.metrics.durationMinutes)}</p>
+        <div className="stop-delta-row"><span>{formatDelta(stop.candidate.metrics.distanceKm - stop.source.metrics.distanceKm)} km</span><span>{stop.candidate.metrics.elevationAnalyzed !== false && stop.source.metrics.elevationAnalyzed !== false && stop.candidate.metrics.elevationProfile.length > 1 && stop.source.metrics.elevationProfile.length > 1 ? `${formatDelta(stop.candidate.metrics.elevationGainM - stop.source.metrics.elevationGainM)} m` : '—'}</span><span>{formatDelta(stop.candidate.metrics.durationMinutes - stop.source.metrics.durationMinutes)} min</span></div>
+        <p className="preview-note">{de ? 'Ganze Route neu berechnet' : 'Entire route recalculated'} · {de ? 'Bisher' : 'Before'} · {stop.source.metrics.distanceKm} km · {stop.source.metrics.elevationAnalyzed !== false && stop.source.metrics.elevationProfile.length > 1 ? `${stop.source.metrics.elevationGainM} m` : '—'} · {formatDuration(stop.source.metrics.durationMinutes)}</p>
         {stop.candidate.warnings.length > 0 && <details><summary>{locale === 'de' ? 'Hinweise zur Route' : 'Route notes'}</summary><ul>{stop.candidate.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></details>}
-        <div className="route-actions">
-          <Button variant="primary" onClick={() => { if (stop.candidate) applyStop(stop.candidate) }}>{locale === 'de' ? 'Stopp übernehmen' : 'Accept waypoint'}</Button>
-          <Button onClick={closeStop}>{locale === 'de' ? 'Verwerfen' : 'Discard'}</Button>
-        </div>
+        <div className="stop-preview-legend"><span>{de ? 'Bisher' : 'Before'}</span><span>{de ? 'Vorschau' : 'Preview'}</span></div>
+        <RouteDetails route={stop.candidate} locale={locale} speedKmh={null} activeIndex={activeProfileIndex} onActiveIndexChange={setActiveProfileIndex} showMetrics={false} condensed />
+        <div className="route-actions"><Button onClick={closeStop}>{de ? 'Verwerfen' : 'Discard'}</Button><Button variant="primary" onClick={() => { if (stop.candidate) applyStop(stop.candidate) }}>{de ? 'Stopp übernehmen' : 'Accept waypoint'}</Button></div>
       </> : <>
         {stop.error && <p className="field-error" role="status">{stop.error}</p>}
         <PlaceSearch kind="via" locale={locale} label={locale === 'de' ? 'Zwischenstopp suchen' : 'Search for a waypoint'} onSelect={previewStop} />
@@ -823,10 +809,10 @@ export function PlannerApp() {
       <p className="ride-setup-copy">{locale === 'de' ? 'Zeige deinen Standort und den Fortschritt auf dieser Route. Dein Live-Standort bleibt in dieser Sitzung und wird nicht an Velvetia übertragen.' : 'Show your location and progress on this route. Your live location stays in this session and is not sent to Velvetia.'}</p>
       <p className="ride-setup-copy">{locale === 'de' ? 'Es gibt noch keine Abbiegehinweise oder automatische Neuberechnung. Bei gesperrtem Bildschirm oder im Hintergrund kann GPS aussetzen. Zum Bedienen anhalten.' : 'Turn-by-turn directions and automatic rerouting are not available. GPS may stop when the screen locks or the app is in the background. Stop before using controls.'}</p>
       {route && route.warnings.length > 0 ? <p className="ride-setup-copy">{locale === 'de' ? `Die Route enthält ${route.warnings.length} Hinweise. Prüfe diese vor der Fahrt in den Routendetails.` : `This route has ${route.warnings.length} notes. Review them in the route details before riding.`}</p> : null}
-      <Button variant="primary" onClick={() => { if (route) { ride.start(route); setRideSetup(false); setActiveProfileIndex(null); setShowSaved(false); setRouteDetailsExpanded(false); setEditingRouteId(null); setWaypointEditorOpen(false) } }}>{locale === 'de' ? 'Standort freigeben und starten' : 'Allow location and start'}</Button>
+      <Button variant="primary" onClick={() => { if (route) { ride.start(route); setRideSetup(false); setActiveProfileIndex(null); setShowSaved(false); setRouteTab('overview'); setSelectedWaypointId(null) } }}>{locale === 'de' ? 'Standort freigeben und starten' : 'Allow location and start'}</Button>
     </AppDialog>
-    <AppDialog open={showSaved} onOpenChange={setShowSaved} label={copy.saved} className="saved-drawer" placement="end">
-      <div className="drawer-head"><div><p className="eyebrow">Velvetia</p><h2>{copy.saved}</h2><span className={`persistence-status is-${persistenceState}`}>{persistenceState === 'server' ? accountAuthenticated ? (locale === 'de' ? 'Mit deinem Konto synchronisiert' : 'Synced with your account') : (locale === 'de' ? 'Anonymer Cloud-Speicher' : 'Anonymous cloud storage') : persistenceState === 'checking' ? (locale === 'de' ? 'Speicher wird geprüft …' : 'Checking storage …') : (locale === 'de' ? 'Lokaler Speicher' : 'Local storage')}</span></div><Button variant="icon" onClick={() => setShowSaved(false)} aria-label={locale === 'de' ? 'Schliessen' : 'Close'}><X /></Button></div>
+    <AppDialog open={showSaved} onOpenChange={(open) => { setShowSaved(open); if (!open && routeTab === 'supply' && route) supply.show() }} label={copy.saved} className="saved-drawer" placement="end">
+      <div className="drawer-head"><div><p className="eyebrow">Velvetia</p><h2>{copy.saved}</h2><span className={`persistence-status is-${persistenceState}`}>{persistenceState === 'server' ? accountAuthenticated ? (locale === 'de' ? 'Mit deinem Konto synchronisiert' : 'Synced with your account') : (locale === 'de' ? 'Anonymer Cloud-Speicher' : 'Anonymous cloud storage') : persistenceState === 'checking' ? (locale === 'de' ? 'Speicher wird geprüft …' : 'Checking storage …') : (locale === 'de' ? 'Lokaler Speicher' : 'Local storage')}</span></div><Button variant="icon" onClick={() => { setShowSaved(false); if (routeTab === 'supply' && route && !supply.open) supply.show() }} aria-label={de ? 'Schliessen' : 'Close'}><ArrowLeft /></Button></div>
       {savedRoutes.length > 0 && <div className="saved-tools"><label className="saved-search"><Search size={16} /><span className="sr-only">{locale === 'de' ? 'Routen suchen' : 'Search routes'}</span><input value={savedSearch} onChange={(event) => setSavedSearch(event.target.value)} placeholder={locale === 'de' ? 'Routen suchen' : 'Search routes'} /></label><select value={savedSort} onChange={(event) => setSavedSort(event.target.value as typeof savedSort)} aria-label={locale === 'de' ? 'Routen sortieren' : 'Sort routes'}><option value="updated">{locale === 'de' ? 'Zuletzt geändert' : 'Last edited'}</option><option value="name">{locale === 'de' ? 'Name' : 'Name'}</option><option value="distance">{locale === 'de' ? 'Distanz' : 'Distance'}</option></select></div>}
       {savedRoutes.length > 0 && <div className="saved-filters"><select value={savedProfile} onChange={(e) => setSavedProfile(e.target.value)} aria-label={locale === 'de' ? 'Fahrradtyp filtern' : 'Filter bike type'}><option value="all">{locale === 'de' ? 'Alle Fahrräder' : 'All bikes'}</option>{profiles.map(({ id }) => <option key={id} value={id}>{copy[id]}</option>)}</select><button className={favoritesOnly ? 'is-active' : ''} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}><Star size={15} />{locale === 'de' ? 'Favoriten' : 'Favorites'}</button><label>{locale === 'de' ? 'Bis' : 'Up to'} <select aria-label={locale === 'de' ? 'Maximale Distanz' : 'Maximum distance'} value={maxSavedDistance} onChange={(e) => setMaxSavedDistance(Number(e.target.value))}>{[25, 50, 100, 250, 500].map((km) => <option key={km} value={km}>{km} km</option>)}</select></label></div>}
       {savedRoutes.length === 0 ? <div className="empty-state"><Bookmark size={28} /><h3>{locale === 'de' ? 'Noch keine gespeicherten Routen' : 'No saved routes yet'}</h3><p>{locale === 'de' ? 'Gespeicherte Routen findest du hier und auf der Karte.' : 'Routes you save appear here and on the map.'}</p><button className="primary-button" onClick={() => { setShowSaved(false); setPlannerOpen(true) }}>{copy.calculate}</button></div> : visibleSavedRoutes.length === 0 ? <div className="empty-state"><Search size={28} /><h3>{locale === 'de' ? 'Keine passenden Routen' : 'No matching routes'}</h3><button className="account-link" onClick={() => { setSavedSearch(''); setSavedProfile('all'); setFavoritesOnly(false); setMaxSavedDistance(500) }}>{locale === 'de' ? 'Filter zurücksetzen' : 'Reset filters'}</button></div> : <div className="saved-list">{visibleSavedRoutes.map((saved) => <article key={saved.id}>
@@ -840,9 +826,6 @@ export function PlannerApp() {
         {historyRouteId === saved.id ? <div className="version-history">{historyLoading ? <span>{locale === 'de' ? 'Versionen werden geladen …' : 'Loading versions …'}</span> : routeVersions.length ? routeVersions.map((version) => <button key={version.version} onClick={() => void restoreVersion(version)}><span><b>v{version.version}</b>{new Date(version.savedAt).toLocaleString(locale === 'de' ? 'de-CH' : 'en-GB')}</span><RotateCcw size={14} /><span className="sr-only">{locale === 'de' ? 'wiederherstellen' : 'restore'}</span></button>) : <span>{locale === 'de' ? 'Noch keine Serverversionen.' : 'No server versions yet.'}</span>}</div> : null}
       </article>)}</div>}
     </AppDialog>
-    <AppDialog open={Boolean(route && routeDetailsExpanded && compactViewport)} onOpenChange={(open) => { if (!open) setRouteDetailsExpanded(false) }} label={locale === 'de' ? 'Alle Routendetails' : 'All route details'} className="route-detail-dialog" placement="sheet" initialFocus={focusWarnings ? () => document.querySelector<HTMLElement>('.route-detail-dialog .route-warnings') ?? true : undefined}>
-      {route && <><div className="dialog-heading"><div><p className="eyebrow">{locale === 'de' ? 'Routendetails' : 'Route details'}</p><h2>{route.name}</h2></div><Button variant="icon" onClick={() => setRouteDetailsExpanded(false)} aria-label={locale === 'de' ? 'Schliessen' : 'Close'}><X size={18} /></Button></div><RouteDetails route={route} locale={locale} speedKmh={speedKmh} activeIndex={activeProfileIndex} onActiveIndexChange={setActiveProfileIndex} focusWarnings={focusWarnings} /></>}
-    </AppDialog>
     <AppDialog open={Boolean(recovery.pending) && recovery.offerOpen} onOpenChange={recovery.setOfferOpen} label={locale === 'de' ? 'Entwurf wiederherstellen' : 'Recover draft'}>
       <h2>{locale === 'de' ? 'Weiterplanen?' : 'Continue planning?'}</h2>
       <p>{locale === 'de' ? 'Auf diesem Gerät liegt ein Entwurf deiner letzten Sitzung. Er ist noch keine bestätigte Cloud-Sicherung.' : 'A draft from your last session is available on this device. It is not a confirmed cloud backup.'}</p>
@@ -854,8 +837,6 @@ export function PlannerApp() {
     {showGuide && !recovery.pending && <Onboarding onClose={closeGuide} locale={locale} />}
     {notice && <div className="workspace-notice" role="status"><span>{notice}</span><button onClick={() => setNotice(null)} aria-label={locale === 'de' ? 'Hinweis schliessen' : 'Dismiss notice'}><X size={17} /></button></div>}
 
-    {route && editing && <WaypointEditor key={`${route.id}:${waypointEditorOpen}`} open={waypointEditorOpen} compact={compactViewport} onOpenChange={setWaypointEditorOpen} locale={locale} waypoints={waypoints} selectedId={selectedWaypointId} onSelect={setSelectedWaypointId} busy={isPlanning} notice={notice} onChange={changeEditorPoint} onAdd={addEditorPoint} onRemove={removeWaypoint} onReorder={reorderEditorPoint} />}
-    {route && <SupplyPanel supply={supply} locale={locale} open={supplyVisible} onAccept={(candidate) => { if (supply.quote?.value?.route === candidate) applyStop(candidate) }} canUndo={canUndoStop} onUndo={() => { supply.close(); undoWaypoints() }} onEditStops={() => { supply.close(); startEditing(); openWaypointEditor(route.waypoints.find((point) => point.id.startsWith('supply-'))?.id) }} />}
     {confirmation}
     <footer className="font-credit">Fonts made from <a href="http://www.onlinewebfonts.com" target="_blank" rel="noreferrer">Web Fonts</a> is licensed by CC BY 4.0</footer>
   </main>

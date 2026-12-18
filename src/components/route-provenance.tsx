@@ -15,6 +15,8 @@ export function RouteProvenance({ provenance, locale }: { provenance?: Provenanc
   const updated = formatDate(hasSourceDate ? provenance.dataUpdatedAt : null)
 
   return <div className="provenance-card" aria-label={locale === 'de' ? 'Datenquellen und Konfidenz' : 'Data sources and confidence'}>
+    <div><Database size={15} /><span>{locale === 'de' ? 'Routing' : 'Routing'}</span><strong>{provenance.routingEngine}</strong></div>
+    <div><Database size={15} /><span>{locale === 'de' ? 'Graphversion' : 'Graph version'}</span><strong>{provenance.graphVersion}</strong></div>
     <div><Database size={15} /><span>{locale === 'de' ? 'Quelle' : 'Source'}</span><strong>{provenance.primaryDataSource}</strong></div>
     <div><CalendarClock size={15} /><span>{locale === 'de' ? 'Datenstand' : 'Data updated'}</span><strong>{updated}</strong></div>
     <div><CalendarClock size={15} /><span>{locale === 'de' ? 'Ausgewertet' : 'Analysed'}</span><strong>{formatDate(provenance.analyzedAt)}</strong></div>

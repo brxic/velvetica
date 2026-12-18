@@ -4,7 +4,7 @@ import { defaultAccountPreferences } from '../src/lib/account-preferences'
 
 async function openLibrary(page: Page) {
   if (await page.locator('.mobile-saved-button').isVisible()) await page.locator('.mobile-saved-button').click()
-  else await page.locator('.topbar nav').getByRole('button', { name: /Meine Routen/ }).click()
+  else await page.locator('.workspace-navigation').getByRole('button', { name: /Meine Routen/ }).click()
 }
 
 test('cloud save → history restore → favorite filters → share and revoke', async ({ page }) => {

@@ -6,7 +6,7 @@ export function mapInsets(width: number, height: number, header: PanelRect | nul
   const padding = { top: Math.max(header ? header.bottom + 12 : 24, toolbar?.height ? toolbar.bottom + 12 : 0), right: 20, bottom: 20, left: 20 }
   for (const panel of panels) {
     if (panel.width <= 0 || panel.height <= 0) continue
-    if (panel.width > width * .65 || panel.height < height * .6) padding.bottom = Math.max(padding.bottom, height - panel.top + 16)
+    if (panel.width > width * .65 || (panel.height < height * .6 && panel.width > width * .42)) padding.bottom = Math.max(padding.bottom, height - panel.top + 16)
     else if (panel.left < width * .25) padding.left = Math.max(padding.left, panel.right + 16)
     else padding.right = Math.max(padding.right, width - panel.left + 16)
   }

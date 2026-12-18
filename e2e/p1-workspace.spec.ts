@@ -44,17 +44,12 @@ test('map controls remain reachable; complete details and dialog focus work on b
   const dimensions = await summary.evaluate((element) => ({ scroll: element.scrollHeight, height: element.clientHeight, width: element.scrollWidth, clientWidth: element.clientWidth }))
   expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.height + 1)
   expect(dimensions.width).toBeLessThanOrEqual(dimensions.clientWidth + 1)
-  await page.getByRole('button', { name: testInfo.project.name === 'mobile' ? 'Alle Routendetails öffnen' : 'Grosse Detailansicht neben der Karte' }).click()
-  if (testInfo.project.name === 'mobile') {
-    const details = page.getByRole('dialog', { name: 'Alle Routendetails', exact: true })
-    await expect(details.getByRole('slider')).toBeVisible()
-    await expect(details.getByText('Datenkonfidenz')).toBeVisible()
-    await expect(details.getByText('Nicht analysiert', { exact: true })).toBeVisible()
-    await details.getByRole('button', { name: 'Schliessen', exact: true }).click()
-  } else {
-    await expect(page.locator('.planner-panel')).not.toBeVisible()
-    await expect(summary.getByText('Datenkonfidenz')).toBeVisible()
-  }
+  await page.getByRole('button', { name: 'Details', exact: true }).click()
+  await expect(summary.getByRole('slider')).toBeVisible()
+  await expect(summary.getByText('Datenkonfidenz')).toBeVisible()
+  await expect(summary.getByText('Nicht analysiert', { exact: true })).toBeVisible()
+  await expect(page.locator('.planner-panel')).not.toBeVisible()
+  await page.getByRole('button', { name: 'Übersicht', exact: true }).click()
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
   const login = page.getByRole('dialog', { name: 'Willkommen zurück', exact: true })
   await expect(login).toBeVisible()

@@ -48,14 +48,14 @@ test('an invalid edit restores required points and preserves the complete route 
   await page.route('**/api/places/search?**', (route) => route.fulfill({ json: { results: [{ label: 'Belp (BE)', coordinate: [7.5, 46.89] }] } }))
   await page.getByRole('button', { name: 'Route bearbeiten', exact: true }).click()
   await page.getByRole('button', { name: 'Wegpunkte', exact: true }).click()
-  const editor = page.getByRole('dialog', { name: 'Wegpunkte bearbeiten' })
+  const editor = page.getByRole('region', { name: 'Wegpunkte bearbeiten' })
   await editor.getByRole('combobox', { name: 'Neuen Zwischenpunkt suchen' }).fill('Belp')
   const response = page.waitForResponse((r) => r.url().endsWith('/api/routes/plan'))
   await page.getByRole('option', { name: 'Belp (BE)' }).click()
   expect((await response).status()).toBe(422)
+  await page.getByRole('dialog', { name: 'Zwischenstopp', exact: true }).getByRole('button', { name: 'Zurück', exact: true }).click()
   await expect(editor.locator('.waypoint-editor-list')).not.toContainText('Belp (BE)')
-  await editor.getByRole('button', { name: 'Schliessen' }).click()
-  await page.getByRole('button', { name: 'Fertig', exact: true }).click()
+  await page.getByRole('button', { name: 'Übersicht', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Routenname', exact: true })).toHaveValue(before)
   const directExport = page.getByRole('button', { name: 'GPX exportieren', exact: true })
   if (await directExport.isVisible()) await expect(directExport).toBeEnabled()
@@ -72,8 +72,7 @@ test('router errors provide distinct actionable feedback and retain the route', 
     ['NO_ROUTE', 'keine Fahrradverbindung'], ['ROUTER_TIMEOUT', 'dauert zu lange'], ['ROUTER_UNAVAILABLE', 'nicht erreichbar'], ['ROUTE_QUALITY_FAILED', 'keine ausreichend plausible'],
   ]
   for (const [code, message] of codes) {
-    const toggle = page.getByRole('button', { name: 'Planungsmenü öffnen' })
-    if (await toggle.isVisible()) await toggle.click()
+    await page.getByRole('button', { name: 'Weitere Routenaktionen' }).click(); await page.getByRole('menuitem', { name: 'Planungseinstellungen' }).click()
     await page.route('**/api/routes/plan', (route) => route.fulfill({ status: 422, json: { code } }))
     await page.getByRole('button', { name: 'Route planen', exact: true }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Entwurf verwerfen' }).click()
