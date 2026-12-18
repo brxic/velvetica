@@ -2,7 +2,7 @@
 
 import type { User } from '@supabase/supabase-js'
 import { Input } from './ui/input'
-import { Check, Cloud, LockKeyhole, LogIn, LogOut, Mail, UserRound, X } from 'lucide-react'
+import { ArrowLeft, Check, LockKeyhole, LogIn, LogOut, Mail, UserRound } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { Locale } from '@/lib/domain'
 import { announceAuthState } from '@/lib/auth-client'
@@ -164,11 +164,8 @@ export function AccountMenu({ locale, navigation = false }: { locale: Locale; na
     <button ref={triggerRef} className={`${navigation ? 'workspace-nav-button' : 'icon-button'} account-button ${user ? 'is-authenticated' : ''}`} onClick={() => setOpen(true)} aria-label={user ? (de ? 'Konto öffnen' : 'Open account') : (de ? 'Anmelden' : 'Sign in')}>
       {navigation || user ? <UserRound size={20} /> : <LogIn size={18} />}<span>{navigation || user ? (de ? 'Konto' : 'Account') : (de ? 'Anmelden' : 'Sign in')}</span>
     </button>
-    <AppDialog open={open} onOpenChange={setOpen} label={title} finalFocus={triggerRef} className={`account-dialog ${user && !isUpdatingPassword ? 'has-settings' : ''}`}>
-        <button type="button" className="icon-button account-close" onClick={() => setOpen(false)} aria-label={de ? 'Schliessen' : 'Close'}><X size={18} /></button>
-        <div className="account-icon">{user && !isUpdatingPassword ? <UserRound /> : <Cloud />}</div>
-        <p className="eyebrow">Velvetia Cloud</p>
-        <h2 id="account-title">{title}</h2>
+    <AppDialog open={open} onOpenChange={setOpen} label={title} finalFocus={triggerRef} placement="end" className={`account-dialog account-page ${user && !isUpdatingPassword ? 'has-settings' : ''}`}>
+        <div className="account-page-header"><button type="button" className="icon-button" onClick={() => setOpen(false)} aria-label={de ? 'Schliessen' : 'Close'}><ArrowLeft size={20} /></button><h2 id="account-title">{title}</h2></div>
         {!supabase ? <>
           <p>{de ? 'Die Anmeldung ist in dieser Installation nicht eingerichtet.' : 'Sign-in has not been set up for this installation.'}</p>
           <div className="account-feature"><Check size={16} />{de ? 'Planen und lokales Speichern sind ohne Konto möglich.' : 'You can plan routes and save them on this device without an account.'}</div>

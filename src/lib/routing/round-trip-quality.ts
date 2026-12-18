@@ -83,7 +83,7 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
       const cx = Math.floor(x / 25), cy = Math.floor(y / 25)
       let duplicate = false
       for (let ox = -1; ox <= 1 && !duplicate; ox++) for (let oy = -1; oy <= 1 && !duplicate; oy++) {
-        duplicate = (cells.get(`${cx + ox},${cy + oy}`) ?? []).some((visit) => station - visit.station > .15 && Math.hypot(x - visit.x, y - visit.y) < 15 && Math.abs(dx / magnitude * visit.dx + dy / magnitude * visit.dy) > .94)
+        duplicate = (cells.get(`${cx + ox},${cy + oy}`) ?? []).some((visit) => station - visit.station > .05 && Math.hypot(x - visit.x, y - visit.y) < 15 && Math.abs(dx / magnitude * visit.dx + dy / magnitude * visit.dy) > .94)
       }
       if (duplicate) repeated += length / steps
       else {
@@ -112,9 +112,9 @@ export function evaluateRoundTrip(
   const maximumRadius = coordinates.reduce((maximum, coordinate) => Math.max(maximum, distanceKm(origin, coordinate)), 0)
   const allowedRadius = Math.max(3, targetDistanceKm * .42)
   const radialExcess = Math.max(0, maximumRadius / allowedRadius - 1)
-  const score = distanceDeviation * 55 + repeatedShare * 120 + radialExcess * 70
+  const score = distanceDeviation * 55 + repeatedShare * 180 + radialExcess * 70
   const closed = distanceKm(coordinates[0], coordinates.at(-1)!) < .5 && distanceKm(coordinates[0], origin) < .5
-  const acceptable = closed && distanceDeviation <= .18 && repeatedShare <= .16 && radialExcess <= .12
+  const acceptable = closed && distanceDeviation <= .18 && repeatedShare <= .10 && radialExcess <= .12
 
   return { score: Math.round(score * 100) / 100, distanceDeviation, repeatedShare, radialExcess, acceptable }
 }

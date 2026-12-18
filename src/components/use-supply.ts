@@ -53,7 +53,9 @@ export function useSupply(route: PlannedRoute | null, preferences: RoutePreferen
     } catch (e) {
       if (quoteController.current !== controller) return
       const code = e instanceof Error && e.name === 'TimeoutError' ? 'ROUTER_TIMEOUT' : e instanceof TypeError ? 'ROUTER_UNAVAILABLE' : e instanceof Error ? e.message : 'ROUTE_FAILED'
-      const message = code.startsWith('STOP_') ? (locale === 'de' ? 'Kein geeigneter Anschluss für diesen Stopp. Wähle einen anderen Ort oder bearbeite die Wegpunkte.' : 'No suitable connection for this stop. Choose another place or edit waypoints.') : routingErrorMessage(code, locale)
+      const message = code === 'STOP_NOT_POSSIBLE' && route.waypoints.length >= 20
+        ? (locale === 'de' ? 'Die Route enthält bereits 20 Wegpunkte. Entferne zuerst einen Wegpunkt.' : 'This route already contains 20 waypoints. Remove a waypoint first.')
+        : code.startsWith('STOP_') ? (locale === 'de' ? 'Kein geeigneter Anschluss für diesen Stopp. Wähle einen anderen Ort oder bearbeite die Wegpunkte.' : 'No suitable connection for this stop. Choose another place or edit waypoints.') : routingErrorMessage(code, locale)
       setPreview({ key, error: message })
     } finally { if (quoteController.current === controller) quoteController.current = null }
   }

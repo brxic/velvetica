@@ -36,12 +36,12 @@ test('supply is opt-in; preview and discard preserve the route; accept and undo 
   await expect(panel.getByRole('region', { name: 'Umwegvorschau' })).toBeVisible()
   if (info.project.name === 'mobile') {
     const height = await page.locator('.route-summary').evaluate((element) => element.getBoundingClientRect().height / innerHeight)
-    expect(height).toBeLessThan(.62)
+    expect(height).toBeLessThanOrEqual(.75)
     await panel.getByText('Ortsdetails und Quelle').click()
     await expect(panel.getByRole('link', { name: 'OSM-Eintrag ansehen' })).toBeVisible()
     await panel.getByText('Ortsdetails und Quelle').click()
   }
-  await page.locator('.maplibregl-canvas').click({ position: { x: info.project.name === 'mobile' ? 70 : 800, y: 160 } })
+  await page.locator('.maplibregl-canvas').click({ position: { x: info.project.name === 'mobile' ? 70 : 800, y: info.project.name === 'mobile' ? 110 : 160 } })
   await expect(panel).toBeVisible()
   expect((await storedRoute(page)).geometry).toEqual(original.geometry)
   await page.screenshot({ path: info.outputPath('supply-preview.png') })

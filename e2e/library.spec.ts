@@ -39,6 +39,11 @@ test('cloud save → history restore → favorite filters → share and revoke',
   await page.getByRole('button', { name: 'Änderungen speichern' }).click()
   await expect(page.getByRole('status')).toContainText('Version 2')
   await openLibrary(page)
+  if (page.viewportSize()!.width < 900) {
+    await page.setViewportSize({ width: 320, height: 667 })
+    const library = page.getByRole('dialog', { name: 'Meine Routen' })
+    await expect.poll(() => library.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
+  }
   await page.getByRole('button', { name: 'Favorit umschalten' }).click()
   await page.getByRole('button', { name: 'Favoriten', exact: true }).click()
   await expect(page.getByRole('button', { name: /Neue Runde/ })).toBeVisible()
@@ -54,6 +59,10 @@ test('cloud save → history restore → favorite filters → share and revoke',
   await page.getByRole('button', { name: 'Alle Links für diese Route widerrufen' }).click()
   await expect(page.getByText('Alle bisherigen Links sind jetzt ungültig.')).toBeVisible()
   expect(shareActive).toBe(false)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Planen', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Deine nächste Tour' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Startort suchen' })).toHaveValue('')
 })
 
 test('a conflicting save keeps the edited route and offers an explicit copy', async ({ page }) => {

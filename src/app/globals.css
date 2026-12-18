@@ -817,7 +817,7 @@ button[aria-busy="true"] { cursor: progress; }
   .workspace-v1 .is-peek .planner-scroll-frame, .workspace-v1 .is-peek .editor-summary-scroll-frame { visibility: hidden; }
   .workspace-v1 .route-summary .route-description-input { display: block; }
   .workspace-v1 .planner-panel .planner-scroll-frame { padding-top: 0; }
-  .workspace-v1 .topbar-actions .desktop-setting { display: none; }
+.workspace-v1 .topbar-actions .desktop-setting { display: inline-flex; min-width: 44px; }
   .workspace-v1 .route-actions .ride-start-button svg { display: none; }
   .workspace-v1 .workspace-route-actions .route-actions > .primary-button svg { display: none; }
   .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: flex; }
@@ -860,7 +860,8 @@ button[aria-busy="true"] { cursor: progress; }
 .workspace-v1 .supply-list-heading .supply-layer { min-height: 44px; gap: 6px; color: var(--ink); }
 .workspace-v1 .supply-list li { display: flex; align-items: center; gap: 8px; }
 .workspace-v1 .supply-list .supply-place-row { flex: 1; min-width: 0; }
-.workspace-v1 .supply-list .supply-add-button { flex: 0 0 44px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: var(--red-soft); color: var(--danger-text); border: 0; border-radius: 12px; }
+.workspace-v1 .workspace-supply .supply-list .supply-add-button { flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: var(--red-soft); color: var(--danger-text); border: 0; border-radius: 12px; }
+.workspace-v1 .supply-progress { padding: 10px; background: var(--card-soft); border-radius: 10px; font-size: 13px; color: var(--muted); }
 .workspace-v1 .supply-list .supply-add-button svg { color: inherit; }
 .workspace-v1 .workspace-route--waypoints .workspace-route-actions .route-actions { margin: 0; }
 .workspace-v1 .workspace-route-head .preview-badge { background: transparent; color: var(--muted); padding-left: 1px; }
@@ -886,11 +887,10 @@ button[aria-busy="true"] { cursor: progress; }
   .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: block; }
   .workspace-v1 .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) > button + button { border-top: 1px solid var(--line); border-left: 0; }
   .workspace-v1 .workspace-route:not(.is-peek) { height: auto; max-height: min(67dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 110px)); }
-  .workspace-v1 .workspace-route.is-previewing:not(.is-peek) { max-height: min(59dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - 135px)); }
+  .workspace-v1 .workspace-route--supply:not(.is-peek) { max-height: min(74dvh, calc(var(--app-height, 100dvh) - var(--workspace-top) - var(--workspace-bottom) - 78px)); }
   .workspace-v1 .workspace-route.is-large:not(.is-peek) { height: calc(var(--app-height, 100dvh) - var(--workspace-top) - var(--workspace-bottom) - 78px); max-height: none; }
   .workspace-v1 .workspace-route .planner-sheet-head.is-minimal { min-height: 44px; }
   .workspace-v1 .workspace-route .planner-sheet-head.is-minimal .planner-sheet-handle { min-height: 44px; }
-  .sheet-size-button { position: absolute; right: 12px; top: 0; display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--muted); border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
   .workspace-v1:has(.workspace-route:not(.is-peek)) .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: flex; }
   .workspace-v1:has(.workspace-route:not(.is-peek)) .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) > button + button { border-top: 0; border-left: 1px solid var(--line); }
   .workspace-v1 .workspace-route--overview .elevation-card svg { height: 52px; }
@@ -913,6 +913,39 @@ button[aria-busy="true"] { cursor: progress; }
 .workspace-v1 .profile-card.is-active > svg:last-child { flex: none; }
 .workspace-v1 .route-summary .route-name-input:disabled { opacity: 1; }
 .workspace-v1 .workspace-route--details .route-detail-grid { gap: 8px; }
+.ui-dialog.account-dialog.account-page { width: 100%; height: 100%; max-height: 100%; border: 0; border-radius: 0; padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px), calc((100% - 560px) / 2)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px), calc((100% - 560px) / 2)); box-shadow: none; overflow-x: hidden; }
+.account-page-header { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.account-page-header .icon-button { border: 0; flex: none; }
+.account-page-header h2 { margin: 0; min-width: 0; font-size: 24px; }
+.account-page .account-user { padding: 16px; border-radius: 14px; }
+.account-page .settings-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.account-page .settings-home > div { min-width: 0; overflow-wrap: anywhere; }
+.ui-dialog.saved-drawer { overflow-x: hidden; }
+.saved-drawer .drawer-head > div { min-width: 0; }
+.saved-drawer .drawer-head > button { flex: none; border: 0; }
+.saved-drawer .persistence-status { margin-bottom: 12px; }
+.library-new-route { width: 100%; margin-bottom: 16px; }
+.saved-drawer .saved-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 135px); }
+.saved-drawer .saved-tools > *, .saved-drawer .saved-filters > *, .saved-drawer .saved-filters select { min-width: 0; max-width: 100%; }
+.saved-drawer .saved-list article { grid-template-columns: minmax(0, 1fr); }
+.saved-drawer .saved-main { grid-template-columns: 42px minmax(0, 1fr) 16px; }
+.saved-drawer .saved-main > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.saved-drawer .version-history button > span { min-width: 0; flex-wrap: wrap; }
+.saved-drawer .saved-actions { padding-left: 0; justify-content: flex-end; flex-wrap: wrap; }
+.maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show { max-width: min(260px, calc(100vw - 32px)); font-size: 10px; line-height: 1.35; }
+@media (max-width: 600px) {
+  .ui-dialog.saved-drawer { padding-inline: 16px; }
+  .saved-drawer .saved-tools { grid-template-columns: minmax(0, 1fr); }
+  .saved-drawer .saved-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .saved-drawer .saved-filters > label { grid-column: 1 / -1; }
+  .account-page .account-links { flex-wrap: wrap; gap: 0 12px; }
+  .workspace-v1 .topbar-actions { gap: 0; }
+  .workspace-v1 .topbar-actions .desktop-setting { min-width: 40px; }
+  .workspace-v1 .workspace-route .planner-sheet-head.is-minimal, .workspace-v1 .workspace-route .planner-sheet-head.is-minimal .planner-sheet-handle { min-height: 32px; }
+  .workspace-v1 .workspace-route--supply .route-name-input { min-height: 30px; font-size: 17px; }
+  .workspace-v1 .workspace-route--supply .route-statuses { margin-bottom: 0; }
+  .workspace-v1 .workspace-route--supply .metric-grid strong { font-size: 17px; }
+}
 @media (max-height: 600px) and (min-width: 600px) and (max-width: 900px) {
   .workspace-v1 .planner-panel.is-open, .workspace-v1 .workspace-route:not(.is-peek), .workspace-v1 .workspace-route.is-large:not(.is-peek) { max-height: none; height: auto; }
   .workspace-v1 .workspace-route.is-large:not(.is-peek) { width: min(460px, 64vw); }

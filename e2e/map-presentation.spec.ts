@@ -31,10 +31,7 @@ test('theme switching preserves the map canvas and imported route; branding and 
   const name = page.getByRole('textbox', { name: 'Routenname', exact: true })
   await name.fill('Theme-Test')
   for (const theme of ['dark', 'light', 'dark']) {
-    if (testInfo.project.name === 'mobile') {
-      await page.getByRole('button', { name: 'App-Menü' }).click()
-      await page.getByRole('menuitem', { name: theme === 'dark' ? 'Dunkles Design' : 'Helles Design' }).click()
-    } else await page.getByRole('button', { name: theme === 'dark' ? 'Dunkles Design' : 'Helles Design' }).click()
+    await page.getByRole('button', { name: theme === 'dark' ? 'Dunkles Design' : 'Helles Design' }).click()
     await expect(page.locator('.map-canvas')).toHaveAttribute('data-map-theme', theme)
     expect(await canvas.evaluate((element, previous) => element === previous, original)).toBe(true)
     await expect(name).toHaveValue('Theme-Test')

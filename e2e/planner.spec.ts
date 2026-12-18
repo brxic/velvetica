@@ -55,9 +55,12 @@ test('GPX import → rename → local save → reopen → export; responsive det
     const summary = page.getByRole('region', { name: 'Routenzusammenfassung' })
     const body = summary.locator('.workspace-route-body')
     const before = (await body.boundingBox())!.height
-    await summary.getByRole('button', { name: 'Ansicht vergrössern' }).click()
+    const gripBox = (await summary.getByRole('button', { name: 'Route minimieren' }).boundingBox())!
+    await page.mouse.move(gripBox.x + 40, gripBox.y + 20); await page.mouse.down(); await page.mouse.move(gripBox.x + 40, gripBox.y - 85, { steps: 6 }); await page.mouse.up()
     await expect.poll(async () => (await body.boundingBox())!.height).toBeGreaterThan(before + 30)
-    await summary.getByRole('button', { name: 'Ansicht verkleinern' }).click()
+    const enlargedGrip = (await summary.getByRole('button', { name: 'Route minimieren' }).boundingBox())!
+    await page.mouse.move(enlargedGrip.x + 40, enlargedGrip.y + 20); await page.mouse.down(); await page.mouse.move(enlargedGrip.x + 40, enlargedGrip.y + 90, { steps: 6 }); await page.mouse.up()
+    await expect.poll(async () => (await body.boundingBox())!.height).toBeLessThanOrEqual(before + 1)
     const handle = page.getByRole('button', { name: 'Route minimieren', exact: true })
     const grip = (await handle.boundingBox())!
     await page.mouse.move(grip.x + 40, grip.y + 25)

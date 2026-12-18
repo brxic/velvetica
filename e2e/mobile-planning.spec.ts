@@ -61,23 +61,20 @@ test('small mobile header keeps branding and primary actions; secondary settings
   test.skip(info.project.name !== 'mobile', 'Mobile navigation only')
   await page.setViewportSize({ width: 320, height: 667 })
   await expect(page.locator('.brand-wordmark')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Dunkles Design', exact: true })).not.toBeVisible()
-  for (const selector of ['.brand', '.account-button', '.mobile-saved-button', '.mobile-app-menu']) {
-    const box = (await page.locator(selector).boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(320)
+  await expect(page.getByRole('button', { name: 'Dunkles Design', exact: true })).toBeVisible()
+  for (const selector of ['.brand', '.account-button', '.mobile-saved-button', '.desktop-setting']) {
+    for (const element of await page.locator(selector).all()) {
+      const box = (await element.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(320)
+    }
   }
-  await page.getByRole('button', { name: 'App-Menü' }).click()
-  await expect(page.getByRole('menuitem', { name: 'So funktioniert’s' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'App-Menü' })).toBeFocused()
-  await page.getByRole('button', { name: 'App-Menü' }).click()
-  await page.getByRole('menuitem', { name: 'Dunkles Design' }).click()
+  await expect(page.getByRole('button', { name: 'So funktioniert’s' })).toBeVisible()
+  await page.getByRole('button', { name: 'Dunkles Design' }).click()
   await expect(page.locator('.app-shell')).toHaveClass(/theme-dark/)
-  await page.getByRole('button', { name: 'App-Menü' }).click()
   await page.screenshot({ path: info.outputPath('mobile-menu-dark.png') })
-  await page.getByRole('menuitem', { name: 'English' }).click()
-  await expect(page.getByRole('button', { name: 'App menu' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sprache wechseln' }).click()
+  await expect(page.getByRole('button', { name: 'Switch language' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Your next ride' })).toBeVisible()
 })
 

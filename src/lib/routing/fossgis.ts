@@ -70,12 +70,12 @@ export class FossgisBikeProvider implements RoutingProvider {
   readonly id = 'fossgis' as const
   constructor(private readonly baseUrl = 'https://routing.openstreetmap.de/routed-bike') {}
 
-  private async route(coordinates: Coordinate[], signal?: AbortSignal) {
+  private async route(coordinates: Coordinate[], signal?: AbortSignal, continueStraight = false) {
     signal?.throwIfAborted()
     await respectPublicRateLimit()
     signal?.throwIfAborted()
     const locations = coordinates.map(([longitude, latitude]) => `${longitude.toFixed(6)},${latitude.toFixed(6)}`).join(';')
-    const url = `${this.baseUrl.replace(/\/$/, '')}/route/v1/driving/${locations}?overview=full&geometries=geojson&steps=false&continue_straight=true`
+    const url = `${this.baseUrl.replace(/\/$/, '')}/route/v1/driving/${locations}?overview=full&geometries=geojson&steps=false&continue_straight=${continueStraight}`
     const response = await fetch(url, { headers: { 'User-Agent': 'Velvetia/0.1 (https://github.com/brxic/velvetica)', 'Accept': 'application/json' }, signal: routingSignal(12_000, signal) })
     await routerResponse(response, 'fossgis')
     const result = await response.json() as OsrmResponse
@@ -108,7 +108,7 @@ export class FossgisBikeProvider implements RoutingProvider {
       }
       // Choose another road-following candidate rather than clipping the geometry.
       // At most three router requests keep the public provider load and duration bounded.
-      if (!qualityOf(selected).acceptable) {
+      if (!qualityOf(selected).acceptable || qualityOf(selected).repeatedShare > .055) {
         try {
           const alternative = await routeSeed(1, 1)
           if (compareRouteQuality(qualityOf(alternative), qualityOf(selected)) < 0) selected = alternative
@@ -122,7 +122,7 @@ export class FossgisBikeProvider implements RoutingProvider {
       generatedWaypoints = anchors.map((coordinate, index) => ({ id: `generated-fossgis-${index}`, coordinate, label: `Generated anchor ${index + 1}`, kind: 'generated' }))
     } else {
       const locations = request.mode === 'round-trip' ? [...explicit, explicit[0]] : explicit
-      routed = await this.route(locations, signal)
+      routed = await this.route(locations, signal, request.mode === 'round-trip')
     }
     const coordinates = routed.geometry.coordinates as Coordinate[]
     validateRoutedGeometry(coordinates, routed.distance / 1000, request)
