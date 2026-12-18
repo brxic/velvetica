@@ -61,6 +61,7 @@ test('small mobile header keeps branding and primary actions; secondary settings
   test.skip(info.project.name !== 'mobile', 'Mobile navigation only')
   await page.setViewportSize({ width: 320, height: 667 })
   await expect(page.locator('.brand-wordmark')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Dunkles Design', exact: true })).not.toBeVisible()
   for (const selector of ['.brand', '.account-button', '.mobile-saved-button', '.mobile-app-menu']) {
     const box = (await page.locator(selector).boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)

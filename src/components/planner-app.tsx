@@ -131,7 +131,7 @@ export function PlannerApp() {
   const [savedSort, setSavedSort] = useState<'updated' | 'name' | 'distance'>('updated')
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const [routeTab, setRouteTab] = useState<'overview' | 'waypoints' | 'supply' | 'details'>('overview')
-  const routeSheet = useMapSheet(compactViewport)
+  const routeSheet = useMapSheet(compactViewport, true)
   const stop = stopDraft?.source === route && !plannerOpen && !ride.route && !showSaved ? stopDraft : null
   const editing = Boolean(route && routeTab === 'waypoints' && !plannerOpen && !stop && !ride.route && !showSaved)
   useEffect(() => {
@@ -664,13 +664,19 @@ export function PlannerApp() {
   const routeTabs = [ ['overview', de ? 'Übersicht' : 'Overview'], ['waypoints', de ? 'Wegpunkte' : 'Waypoints'], ['supply', de ? 'Versorgung' : 'Supplies'], ['details', de ? 'Details' : 'Details'] ] as const
   const previewSupply = supplyVisible ? supply.quote?.value : undefined
   const supplyDetail = Boolean(supplyVisible && supply.selected)
+  const selectedSupplySegment = useMemo(() => {
+    if (!supplyDetail || !supply.selected || !route) return undefined
+    const coordinates = route.geometry.coordinates as [number, number][]
+    const { segment } = projectOnRoute(coordinates, supply.selected.coordinate)
+    return [coordinates[segment - 1], supply.selected.coordinate, coordinates[segment]]
+  }, [supplyDetail, supply.selected, route])
   const displayRoute = previewSupply?.route ?? route
   const navigationVisible = !ride.route && !stop && !mapPick
   const routeFooter = route && <RouteActions key={route.id} route={route} locale={locale} saving={saving} saved={Boolean(persistedRoute)} canShare={Boolean(persistedRoute?.serverVersion && accountAuthenticated)} compact={compactViewport} onSave={saveRoute} onReset={reset} onSettings={openPlanning} onRide={compactViewport ? () => { supply.close(); setRouteTab('overview'); setRideSetup(true) } : undefined} disabled={isPlanning} />
 
   return <main id="planner" className={`app-shell workspace-v1 theme-${theme} ${ride.route ? 'is-riding' : ''} ${editing ? 'is-editing' : ''} ${plannerOpen ? 'has-planner' : ''} ${navigationVisible ? 'has-workspace-nav' : ''}`}>
     <a href="#planner-controls" className="skip-link">{de ? 'Zur Routenplanung' : 'Skip to route planning'}</a>
-    <MapCanvas theme={theme} activeRoute={ride.route ?? stop?.candidate ?? previewSupply?.route ?? route} previewSegment={previewSupply?.segment} comparisonRoute={stop?.candidate || previewSupply ? route : null} savedRoutes={savedRoutes} waypoints={ride.route?.waypoints ?? stop?.candidate?.waypoints ?? previewSupply?.route.waypoints ?? waypoints} onMapClick={handleMapClick} onWaypointMove={handleWaypointMove} onRouteShape={handleRouteShape} activeProfileIndex={previewSupply ? null : activeProfileIndex} onActiveProfileIndexChange={setActiveProfileIndex} locale={locale} riding={Boolean(ride.route)} rideFix={ride.fresh ? ride.fix : null} following={ride.following} onFollowChange={ride.setFollowing} pickingPoint={Boolean(mapPick || stop?.step === 'map')} editing={!mapPick && !stop && (editing || !route)} onWaypointSelect={openWaypointEditor} supplyPois={supply.enabled && !editing && !ride.route && !stop ? supply.result?.pois : undefined} onSupplySelect={openSupplyFor} onSavedRouteSelect={(id) => { const saved = savedRoutes.find((item) => item.id === id); if (saved) void openSavedRoute(saved) }} />
+    <MapCanvas theme={theme} activeRoute={ride.route ?? stop?.candidate ?? previewSupply?.route ?? route} previewSegment={previewSupply?.segment ?? selectedSupplySegment} comparisonRoute={stop?.candidate || previewSupply ? route : null} savedRoutes={savedRoutes} waypoints={ride.route?.waypoints ?? stop?.candidate?.waypoints ?? previewSupply?.route.waypoints ?? waypoints} onMapClick={handleMapClick} onWaypointMove={handleWaypointMove} onRouteShape={handleRouteShape} activeProfileIndex={previewSupply ? null : activeProfileIndex} onActiveProfileIndexChange={setActiveProfileIndex} locale={locale} riding={Boolean(ride.route)} rideFix={ride.fresh ? ride.fix : null} following={ride.following} onFollowChange={ride.setFollowing} pickingPoint={Boolean(mapPick || stop?.step === 'map')} editing={!mapPick && !stop && (editing || !route)} onWaypointSelect={openWaypointEditor} supplyPois={supply.enabled && !editing && !ride.route && !stop && !previewSupply ? supply.result?.pois : undefined} onSupplySelect={openSupplyFor} onSavedRouteSelect={(id) => { const saved = savedRoutes.find((item) => item.id === id); if (saved) void openSavedRoute(saved) }} />
     <RidePanel session={ride} locale={locale} />
 
     <header className="topbar">
@@ -754,7 +760,7 @@ export function PlannerApp() {
       </section>
     </PlannerPanel>
 
-    {route && displayRoute && !ride.route && !plannerOpen && !stop && !mapPick && <section className={`route-summary workspace-route workspace-route--${routeTab} ${routeSheet.collapsed ? 'is-peek' : ''} ${supplyDetail ? 'is-supply-detail' : ''}`} style={routeSheet.style} aria-label={de ? 'Routenzusammenfassung' : 'Route summary'}>
+    {route && displayRoute && !ride.route && !plannerOpen && !stop && !mapPick && <section className={`route-summary workspace-route workspace-route--${routeTab} ${routeSheet.collapsed ? 'is-peek' : ''} ${routeSheet.large ? 'is-large' : ''} ${supplyDetail ? 'is-supply-detail' : ''} ${previewSupply ? 'is-previewing' : ''}`} style={routeSheet.style} aria-label={de ? 'Routenzusammenfassung' : 'Route summary'}>
       {compactViewport && <MapSheetHeader sheet={routeSheet} title={route.name} subject="Route" contentId="editor-summary-scroll" locale={locale} minimal />}
       <div className="workspace-route-head" inert={routeSheet.collapsed} hidden={routeSheet.collapsed}>
         <div className="route-title-edit"><input id="route-name" className="route-name-input" value={route.name} maxLength={80} required disabled={Boolean(previewSupply)} aria-invalid={!route.name.trim()} aria-describedby={!route.name.trim() ? 'route-name-error' : undefined} aria-label={de ? 'Routenname' : 'Route name'} onBlur={(event) => { event.currentTarget.scrollLeft = 0 }} onChange={(event) => setRoute({ ...route, name: event.target.value })} /><Pencil size={15} aria-hidden="true" /></div>

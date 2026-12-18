@@ -52,6 +52,12 @@ test('GPX import → rename → local save → reopen → export; responsive det
   await page.getByRole('button', { name: /Meine Aare-Runde/ }).click()
   await expect(name).toHaveValue('Meine Aare-Runde')
   if (testInfo.project.name === 'mobile') {
+    const summary = page.getByRole('region', { name: 'Routenzusammenfassung' })
+    const body = summary.locator('.workspace-route-body')
+    const before = (await body.boundingBox())!.height
+    await summary.getByRole('button', { name: 'Ansicht vergrössern' }).click()
+    await expect.poll(async () => (await body.boundingBox())!.height).toBeGreaterThan(before + 30)
+    await summary.getByRole('button', { name: 'Ansicht verkleinern' }).click()
     const handle = page.getByRole('button', { name: 'Route minimieren', exact: true })
     const grip = (await handle.boundingBox())!
     await page.mouse.move(grip.x + 40, grip.y + 25)

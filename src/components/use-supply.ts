@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Locale, PlannedRoute, RoutePreferences } from '@/lib/domain'
 import { plannedRouteSchema } from '@/lib/route-schema'
-import { prepareSupplyStop, spliceSupplyStop, supplyResultSchema, type SupplyCategory, type SupplyResult } from '@/lib/supply'
+import { prepareSupplyStop, spliceSupplyStop, supplyResultSchema, type SupplyCategory, type SupplyPoi, type SupplyResult } from '@/lib/supply'
 import { routingErrorMessage } from '@/lib/routing/errors'
 
 export function useSupply(route: PlannedRoute | null, preferences: RoutePreferences, locale: Locale) {
@@ -36,17 +36,18 @@ export function useSupply(route: PlannedRoute | null, preferences: RoutePreferen
   function clearPreview() { quoteController.current?.abort(); quoteController.current = null; setPreview(null) }
   function close() { clearPreview(); setOpen(false) }
   function select(id: string | null) { clearPreview(); setSelectedId(id); setOpen(true) }
-  async function calculate() {
-    if (!route || !selected) return
+  async function calculate(poi: SupplyPoi | undefined = selected) {
+    if (!route || !poi) return
     clearPreview()
+    setSelectedId(poi.id); setOpen(true)
     const controller = new AbortController(); quoteController.current = controller
     setPreview({ key, busy: true })
     try {
-      const prepared = prepareSupplyStop(route, selected, locale)
+      const prepared = prepareSupplyStop(route, poi, locale)
       const r = await fetch('/api/routes/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale, profile: route.profile, mode: 'one-way', targetDistanceKm: 2, waypoints: prepared.legPoints, preferences }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55_000)]) })
       const data = await r.json()
       if (!r.ok) throw new Error(data.code ?? 'ROUTE_FAILED')
-      const value = spliceSupplyStop(route, selected, locale, plannedRouteSchema.parse(data), prepared)
+      const value = spliceSupplyStop(route, poi, locale, plannedRouteSchema.parse(data), prepared)
       plannedRouteSchema.parse(value.route)
       if (quoteController.current === controller) setPreview({ key, value })
     } catch (e) {
