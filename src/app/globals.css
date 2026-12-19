@@ -933,6 +933,16 @@ button[aria-busy="true"] { cursor: progress; }
 .saved-drawer .version-history button > span { min-width: 0; flex-wrap: wrap; }
 .saved-drawer .saved-actions { padding-left: 0; justify-content: flex-end; flex-wrap: wrap; }
 .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show { max-width: min(260px, calc(100vw - 32px)); font-size: 10px; line-height: 1.35; }
+@media (min-width: 901px) {
+  .ui-dialog.account-dialog.account-page {
+    width: min(480px, 100%);
+    padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-overlay);
+  }
+  .account-page-header { flex-direction: row-reverse; justify-content: space-between; align-items: flex-start; }
+  .account-page-header h2 { margin: 4px 0 8px; font-size: 30px; letter-spacing: -.04em; }
+}
 @media (max-width: 600px) {
   .ui-dialog.saved-drawer { padding-inline: 16px; }
   .saved-drawer .saved-tools { grid-template-columns: minmax(0, 1fr); }

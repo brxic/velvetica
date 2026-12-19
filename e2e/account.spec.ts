@@ -32,15 +32,27 @@ async function setupAuth(context: BrowserContext) {
   })
 }
 
-test('email/password login → preferences → home → logout → login again', async ({ page, context }) => {
+test('email/password login → preferences → home → logout → login again', async ({ page, context }, info) => {
   await setupAuth(context)
   await page.goto('/')
+  await page.getByRole('button', { name: 'Meine Routen', exact: true }).click()
+  const library = page.getByRole('dialog', { name: 'Meine Routen' })
+  const libraryBounds = (await library.boundingBox())!
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Willkommen zurück' })
+  const bounds = (await dialog.boundingBox())!
+  expect(bounds.x + bounds.width).toBeCloseTo(page.viewportSize()!.width, 0)
+  expect(bounds.height).toBeCloseTo(libraryBounds.height, 0)
+  if (info.project.name === 'desktop') expect(bounds.width).toBeCloseTo(libraryBounds.width, 0)
+  else expect(bounds.width).toBeCloseTo(page.viewportSize()!.width, 0)
   await dialog.getByLabel('E-Mail-Adresse').fill(user.email)
   await dialog.getByLabel('Passwort', { exact: true }).fill('test-password-only')
   await dialog.getByRole('button', { name: 'Anmelden', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Dein Konto', exact: true })).toBeVisible()
+  const accountBounds = (await page.getByRole('dialog', { name: 'Dein Konto' }).boundingBox())!
+  expect(accountBounds.width).toBeCloseTo(bounds.width, 0)
+  await page.screenshot({ path: info.outputPath('account-layout.png') })
   const profile = page.getByRole('combobox', { name: 'Fahrradtyp', exact: true })
   await expect(profile).toBeEnabled()
   await profile.selectOption('gravel')
