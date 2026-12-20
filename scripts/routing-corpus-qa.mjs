@@ -28,8 +28,8 @@ for (const entry of selected) {
   const modes = process.argv.includes('--profiles') ? ['one-way'] : ['round-trip', 'one-way']
   const profiles = process.argv.includes('--profiles') ? ['road', 'gravel', 'touring', 'city', 'mtb'] : [entry.profile]
   for (const mode of modes) for (const profile of profiles) {
-  // Each planned ORS round can use up to five requests. Limit QA to less than 40/minute.
-  if (hostedOrs && results.length) await new Promise(resolve => setTimeout(resolve, 8_500))
+  // Each planned ORS round can use up to six requests. Limit QA to less than 40/minute.
+  if (hostedOrs && results.length) await new Promise(resolve => setTimeout(resolve, 10_000))
   const id = `${entry.id}-${mode}-${profile}`
   const payload = { locale: 'de', profile: entry.profile, mode: 'round-trip', targetDistanceKm: entry.distanceKm, waypoints: [{ id: 'start', kind: 'start', label: entry.region, coordinate: entry.start }], preferences: { safety: 'quiet', climbing: 'balanced', surface: 'balanced' } }
   payload.mode = mode; payload.profile = profile

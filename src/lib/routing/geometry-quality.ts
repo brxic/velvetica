@@ -3,11 +3,11 @@ import { distanceKm } from './round-trip-quality'
 
 /** Reject broken provider output, never "repair" a road route by cutting it
  * into straight lines. User-selected via points are intentionally preserved. */
-export function validateRoutedGeometry(coordinates: Coordinate[], reportedKm: number, request: PlanningRequest) {
+export function validateRoutedGeometry(coordinates: Coordinate[], reportedKm: number, request: PlanningRequest, endpointRadiusKm = .5) {
   if (coordinates.length < 2 || coordinates.length > 20_000 || !Number.isFinite(reportedKm) || reportedKm <= 0 || !coordinates.every((point) => point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90)) throw new Error('ROUTE_INVALID_GEOMETRY')
   const start = request.waypoints.find((point) => point.kind === 'start')!
   const end = request.mode === 'round-trip' ? start : request.waypoints.find((point) => point.kind === 'end')!
-  if (distanceKm(start.coordinate, coordinates[0]) > .5 || distanceKm(end.coordinate, coordinates.at(-1)!) > .5) throw new Error('ROUTE_ENDPOINT_MISMATCH')
+  if (distanceKm(start.coordinate, coordinates[0]) > endpointRadiusKm || distanceKm(end.coordinate, coordinates.at(-1)!) > endpointRadiusKm) throw new Error('ROUTE_ENDPOINT_MISMATCH')
   validateIntermediateWaypoints(coordinates, request)
   let length = 0, maximumSegment = 0
   for (let index = 1; index < coordinates.length; index++) {

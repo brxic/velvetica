@@ -100,7 +100,7 @@ ROUTING_FALLBACK=none
 
 Der Build erstellt bei `ROUTING_PROVIDER=ors` zwei kompakte, schreibgeschützte SQLite-Datensätze aus den offiziellen GeoPackages. Die Wegtabellen mit Raumindex und Datenstand werden nach `routing-assets/` generiert und in die Routingfunktion aufgenommen (keine grossen Dateien in Git). Die amtlichen Sperrungsfeeds werden zur Laufzeit geladen und maximal 15 Minuten pro Prozess zwischengespeichert. Eine fehlende Datenquelle wird angezeigt. Für den lokalen Live-Test können die vorhandenen vollständigen GeoPackages über `ROUTING_SWISS_DATA_DIR` weiterverwendet werden. Für Vercel diese Variable nicht setzen, damit die Build-Datensätze verwendet werden.
 
-Die kostenlose Standard-API stellt aktuell 2'000 Directions-Anfragen pro Tag und 40 pro Minute bereit. Eine automatische Runde benötigt maximal fünf Anfragen; A–B-Planungen üblicherweise eine, bei Sperrungen oder kurzen Schiebeabschnitten bis zu drei. Bei erschöpftem Kontingent wird eine verständliche Meldung angezeigt. Längere Rundtouren (>100 km) werden mit expliziten Ankern berechnet. Der lokale Abnahmekorpus berücksichtigt den Minutenrahmen:
+Die kostenlose Standard-API stellt aktuell 2'000 Directions-Anfragen pro Tag und 40 pro Minute bereit. Eine automatische Runde benötigt maximal sechs Anfragen; A–B-Planungen üblicherweise eine, bei Sperrungen oder kurzen Schiebeabschnitten bis zu drei. Bei erschöpftem Kontingent wird eine verständliche Meldung angezeigt. Längere Rundtouren (>100 km) werden mit expliziten Ankern berechnet. Der lokale Abnahmekorpus berücksichtigt den Minutenrahmen:
 
 ```sh
 npm run test:routing:live -- --all --hosted-ors --output=.data/routing-ors-qa

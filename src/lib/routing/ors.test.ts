@@ -80,6 +80,17 @@ describe('hosted openrouteservice', () => {
     expect(planned.waypoints.filter(point=>point.kind==='generated')).toHaveLength(3)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+  it('keeps a fully routed out-and-back when no better loop exists', async () => {
+    const loop: Coordinate[] = [points[0], points[3], points[0]]
+    const total = cumulativeDistances(loop).at(-1)!
+    const fetchMock = vi.fn().mockImplementation(async () => response(loop, {surface:{values:[[0,2,10]]},waytype:{values:[[0,2,5]]},traildifficulty:{values:[[0,2,2]]},steepness:{values:[[0,2,1]]}}))
+    vi.stubGlobal('fetch', fetchMock)
+    const planned = await new OrsRoutingProvider('test-key').plan({...request,mode:'round-trip',targetDistanceKm:total*3,waypoints:[request.waypoints[0]]})
+    expect(planned.geometry.coordinates).toEqual(loop)
+    expect(planned.warnings.join(' ')).toContain('Wunschdistanz')
+    expect(planned.warnings.join(' ')).toContain('Hin- und Rückwege')
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(6)
+  })
   it('selects the provider only when a key is configured', () => {
     vi.stubEnv('ROUTING_PROVIDER','ors'); vi.stubEnv('ORS_API_KEY','')
     expect(()=>getRoutingProvider()).toThrow('ROUTER_CONFIG')
