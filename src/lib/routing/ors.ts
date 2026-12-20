@@ -11,7 +11,7 @@ import { fetchElevationProfile } from './swiss-elevation'
 import { calibratedElevation } from './elevation-quality'
 import { closureExclusionPoints, closureIntersections, fetchSwissClosures } from './swiss-closures'
 import { enrichSwissNetwork, officialAnchorSeeds } from './swiss-network'
-import { removeRoundTripSpurs, retainExtraRanges } from './loop-cleanup'
+import { removeLegSpurs, removeRoundTripSpurs, retainExtraRanges } from './loop-cleanup'
 import type { RoutingProvider } from './provider'
 
 export const ORS_URL = 'https://api.heigit.org/openrouteservice'
@@ -121,13 +121,15 @@ export class OrsRoutingProvider implements RoutingProvider {
       if (!autoRound && attempt === 2 && !closedAreas) break
       const hasGoodLoop = candidates.some(candidate => candidate.quality?.acceptable && candidate.quality.longestRepeatedKm <= .25 && candidate.quality.repeatedShare <= .025)
       if (attempt === 5 && hasGoodLoop) break
-      const nativeRound = autoRound && request.targetDistanceKm <= 100 && (attempt < 2 || attempt === 2 && !hasGoodLoop || attempt === 4 && !hasGoodLoop)
+      const alternateNative = !hasGoodLoop && (attempt === 2 || attempt === 4 || attempt === 3 && candidates.length > 0)
+      const nativeRound = autoRound && request.targetDistanceKm <= 100 && (attempt < 2 || alternateNative)
       if (attempt === 1 && nativeRound) {
         if (lastNativeDistance > 0 && Math.abs(lastNativeDistance / request.targetDistanceKm - 1) > .10) nativeLength = Math.min(100, Math.max(2, request.targetDistanceKm * Math.max(.60, Math.min(1.45, request.targetDistanceKm / lastNativeDistance))))
         else nativeSeed++
       }
       if (attempt === 2 && nativeRound) { nativeLength = technicalProfile || request.profile === 'road' ? request.targetDistanceKm : request.targetDistanceKm * .8; nativeSeed = request.profile === 'road' ? 3 : 4 }
-      if (attempt === 4 && nativeRound) { nativeLength = request.targetDistanceKm * .65; nativeSeed = 1 }
+      if (attempt === 3 && nativeRound) { nativeLength = request.targetDistanceKm; nativeSeed = 5 }
+      if (attempt === 4 && nativeRound) { nativeLength = candidates.length ? request.targetDistanceKm : request.targetDistanceKm * .65; nativeSeed = candidates.length ? 6 : 1 }
       const scale = lastNativeDistance > request.targetDistanceKm * 1.4 ? Math.max(.35, request.targetDistanceKm / lastNativeDistance) : 1
       const simpleReturn = autoRound && attempt === 5
       const seed = autoRound && !nativeRound ? (officialSeeds[attempt - 2] ?? createRoundTripSeeds(origin, request.targetDistanceKm, simpleReturn ? .4 : scale, simpleReturn ? 'corridor' : attempt === 2 ? 'petal' : 'triangle')[simpleReturn ? 2 : attempt]) : undefined
@@ -158,8 +160,8 @@ export class OrsRoutingProvider implements RoutingProvider {
         if (nativeRound && Number.isFinite(km) && km > 0) lastNativeDistance = km
         if (!Number.isFinite(seconds) || seconds <= 0) throw new RoutingError('ROUTE_QUALITY_FAILED')
         validateRoutedGeometry(points, km, request, adjustEndpoint ? .75 : .5)
-        if (autoRound) {
-          const cleaned = removeRoundTripSpurs(points)
+        if (autoRound || props?.way_points?.length === coordinates.length) {
+          const cleaned = autoRound ? removeRoundTripSpurs(points) : removeLegSpurs(points, props!.way_points!)
           if (cleaned) {
             extras = retainExtraRanges(extras, cleaned.edges, points.length)
             const ratio = cleaned.lengthKm / cleaned.originalKm
@@ -167,9 +169,10 @@ export class OrsRoutingProvider implements RoutingProvider {
             points = cleaned.coordinates
             km *= ratio
             seconds *= ratio
-            validateRoutedGeometry(points, km, request)
+            validateRoutedGeometry(points, km, request, adjustEndpoint ? .75 : .5)
           }
         }
+        if (nativeRound) lastNativeDistance = km
         const affected = closures ? closureIntersections(points, closures.closures) : []
         if (affected.length) {
           if (km <= 150) closedAreas = avoidClosedAreas(closureExclusionPoints(affected))
@@ -229,6 +232,7 @@ export class OrsRoutingProvider implements RoutingProvider {
     if (!best.networkUpdatedAt) warnings.push(de ? 'Amtlicher Veloland-/Mountainbikeland-Netzabgleich nicht verfügbar.' : 'Official Veloland/Mountainbikeland network matching unavailable.')
     if (best.quality && best.quality.distanceDeviation > .10) warnings.push(de ? `Wunschdistanz: ${request.targetDistanceKm} km, berechnet: ${best.km.toFixed(1)} km.` : `Requested distance: ${request.targetDistanceKm} km, calculated: ${best.km.toFixed(1)} km.`)
     if (best.quality && best.quality.repeatedShare > .075) warnings.push(de ? `Etwa ${Math.round(best.quality.repeatedShare * 100)} % der Strecke werden erneut befahren.` : `About ${Math.round(best.quality.repeatedShare * 100)}% of the route is ridden again.`)
+    if (best.quality && best.quality.excursionKm > .4) warnings.push(de ? `Die Runde enthält etwa ${best.quality.excursionKm.toFixed(1)} km mögliche zusätzliche Schleifen.` : `The route contains approximately ${best.quality.excursionKm.toFixed(1)} km of possible additional loops.`)
     if (best.quality && best.quality.repeatedShare > .25) warnings.push(de ? 'Diese Tour enthält längere Hin- und Rückwege, weil keine kürzere Rundverbindung gefunden wurde.' : 'This tour includes longer out-and-back segments because a shorter loop connection could not be found.')
     if (request.profile === 'gravel' && profile === mountain) warnings.push(de ? 'Gravel verwendet das MTB-Netz von openrouteservice; Naturwege vor Ort beurteilen.' : 'Gravel uses the openrouteservice mountain bike network; assess unpaved paths locally.')
     if (request.preferences.safety === 'quiet') warnings.push(de ? 'Strassenwahl nach dem empfohlenen Fahrradprofil; Verkehrsdaten sind nicht verfügbar.' : 'Road choice uses the recommended bicycle profile; traffic data is unavailable.')

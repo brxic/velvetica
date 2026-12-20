@@ -11,6 +11,8 @@ export type RouteQuality = {
   repeatedShare: number
   radialExcess: number
   longestRepeatedKm: number
+  /** Side loops that return to nearly the same road and travel direction. */
+  excursionKm: number
   closed: boolean
   acceptable: boolean
 }
@@ -76,6 +78,7 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
   const geometryKm = coordinates.slice(1).reduce((sum, point, index) => sum + distanceKm(coordinates[index], point), 0)
   const stepKm = Math.max(.025, geometryKm / 25_000)
   let total = 0, repeated = 0, run = 0, longest = 0
+  const excursions: { start: number; end: number }[] = []
   for (let index = 1; index < coordinates.length; index++) {
     const a = coordinates[index - 1], b = coordinates[index]
     const length = distanceKm(a, b)
@@ -91,7 +94,13 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
       const cx = Math.floor(x / 25), cy = Math.floor(y / 25)
       let duplicate = false
       for (let ox = -1; ox <= 1 && !duplicate; ox++) for (let oy = -1; oy <= 1 && !duplicate; oy++) {
-        duplicate = (cells.get(`${cx + ox},${cy + oy}`) ?? []).some((visit) => station - visit.station > .05 && Math.hypot(x - visit.x, y - visit.y) < 15 && Math.abs(dx / magnitude * visit.dx + dy / magnitude * visit.dy) > .94)
+        duplicate = (cells.get(`${cx + ox},${cy + oy}`) ?? []).some((visit) => {
+          const gap = station - visit.station
+          const alignment = dx / magnitude * visit.dx + dy / magnitude * visit.dy
+          if (gap <= .05 || Math.hypot(x - visit.x, y - visit.y) >= 15 || Math.abs(alignment) <= .94) return false
+          if (alignment > .94 && gap >= .4 && gap <= Math.min(20, geometryKm * .25)) excursions.push({ start: visit.station, end: station })
+          return true
+        })
       }
       if (duplicate) {
         repeated += length / steps
@@ -106,7 +115,15 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
     }
     total += length
   }
-  return { share: total ? repeated / total : 1, longest }
+  // Several adjacent samples can identify the same excursion. Merge those
+  // intervals so a single side loop counts only once.
+  const merged: { start: number; end: number }[] = []
+  for (const excursion of excursions.sort((a,b) => a.start - b.start)) {
+    const last = merged.at(-1)
+    if (last && excursion.start <= last.end) last.end = Math.max(last.end, excursion.end)
+    else merged.push(excursion)
+  }
+  return { share: total ? repeated / total : 1, longest, excursionKm: merged.reduce((sum,loop)=>sum+loop.end-loop.start,0) }
 }
 
 export function evaluateRoundTrip(
@@ -116,7 +133,7 @@ export function evaluateRoundTrip(
   targetDistanceKm: number,
 ): RouteQuality {
   if (coordinates.length < 3 || coordinates.length > 20_000 || !Number.isFinite(targetDistanceKm) || targetDistanceKm <= 0 || !Number.isFinite(actualDistanceKm) || actualDistanceKm <= 0 || !origin.every(Number.isFinite) || !coordinates.every((point) => point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90)) {
-    return { score: Number.POSITIVE_INFINITY, distanceDeviation: 1, repeatedShare: 1, radialExcess: 1, longestRepeatedKm: Infinity, closed: false, acceptable: false }
+    return { score: Number.POSITIVE_INFINITY, distanceDeviation: 1, repeatedShare: 1, radialExcess: 1, longestRepeatedKm: Infinity, excursionKm: Infinity, closed: false, acceptable: false }
   }
 
   const distanceDeviation = Math.abs(actualDistanceKm - targetDistanceKm) / targetDistanceKm
@@ -125,11 +142,11 @@ export function evaluateRoundTrip(
   const maximumRadius = coordinates.reduce((maximum, coordinate) => Math.max(maximum, distanceKm(origin, coordinate)), 0)
   const allowedRadius = Math.max(3, targetDistanceKm * .42)
   const radialExcess = Math.max(0, maximumRadius / allowedRadius - 1)
-  const score = distanceDeviation * 65 + repeatedShare * 180 + radialExcess * 70 + Math.min(15, repetition.longest * 2)
+  const score = distanceDeviation * 65 + repeatedShare * 180 + radialExcess * 70 + Math.min(15, repetition.longest * 2) + Math.min(150, repetition.excursionKm * 12)
   const closed = distanceKm(coordinates[0], coordinates.at(-1)!) < .5 && distanceKm(coordinates[0], origin) < .5
-  const acceptable = closed && distanceDeviation <= .10 && repeatedShare <= .10 && radialExcess <= .12
+  const acceptable = closed && distanceDeviation <= .10 && repeatedShare <= .10 && radialExcess <= .12 && repetition.excursionKm <= .25
 
-  return { score: Math.round(score * 100) / 100, distanceDeviation, repeatedShare, radialExcess, longestRepeatedKm: repetition.longest, closed, acceptable }
+  return { score: Math.round(score * 100) / 100, distanceDeviation, repeatedShare, radialExcess, longestRepeatedKm: repetition.longest, excursionKm: repetition.excursionKm, closed, acceptable }
 }
 
 export function compareRouteQuality(a: RouteQuality, b: RouteQuality) {

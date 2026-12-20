@@ -45,3 +45,11 @@ describe('round-trip candidate quality', () => {
     expect(evaluateRoundTrip([bern, [7.5, 47], bern], bern, 60, NaN).acceptable).toBe(false)
   })
 })
+
+it('recognizes a side loop that briefly repeats its approach in the same direction', () => {
+  const a: Coordinate = [7.44,46.95], b: Coordinate = [7.45,46.95], c: Coordinate = [7.46,46.95]
+  const loop: Coordinate[] = [a,b,c,[7.46,46.96],[7.45,46.96],b,c,[7.52,46.95],[7.52,47.01],[7.44,47.01],a]
+  const quality = evaluateRoundTrip(loop,a,25,25)
+  expect(quality.excursionKm).toBeGreaterThan(3)
+  expect(quality.acceptable).toBe(false)
+})
