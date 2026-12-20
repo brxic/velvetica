@@ -11,6 +11,7 @@ import { fetchElevationProfile } from './swiss-elevation'
 import { calibratedElevation } from './elevation-quality'
 import { closureExclusionPoints, closureIntersections, fetchSwissClosures } from './swiss-closures'
 import { enrichSwissNetwork, officialAnchorSeeds } from './swiss-network'
+import { removeRoundTripSpurs, retainExtraRanges } from './loop-cleanup'
 import type { RoutingProvider } from './provider'
 
 export const ORS_URL = 'https://api.heigit.org/openrouteservice'
@@ -118,14 +119,14 @@ export class OrsRoutingProvider implements RoutingProvider {
       const adjustEndpoint = !autoRound && attempt === 1 && routingErrorCode(failure) === 'POINT_OFF_NETWORK'
       if (!autoRound && attempt > 0 && !allowShortSteps && !closedAreas && !adjustEndpoint) break
       if (!autoRound && attempt === 2 && !closedAreas) break
-      const hasGoodLoop = candidates.some(candidate => candidate.quality?.acceptable)
+      const hasGoodLoop = candidates.some(candidate => candidate.quality?.acceptable && candidate.quality.longestRepeatedKm <= .25 && candidate.quality.repeatedShare <= .025)
       if (attempt === 5 && hasGoodLoop) break
       const nativeRound = autoRound && request.targetDistanceKm <= 100 && (attempt < 2 || attempt === 2 && !hasGoodLoop || attempt === 4 && !hasGoodLoop)
       if (attempt === 1 && nativeRound) {
         if (lastNativeDistance > 0 && Math.abs(lastNativeDistance / request.targetDistanceKm - 1) > .10) nativeLength = Math.min(100, Math.max(2, request.targetDistanceKm * Math.max(.60, Math.min(1.45, request.targetDistanceKm / lastNativeDistance))))
         else nativeSeed++
       }
-      if (attempt === 2 && nativeRound) { nativeLength = technicalProfile ? request.targetDistanceKm : request.targetDistanceKm * .8; nativeSeed = 4 }
+      if (attempt === 2 && nativeRound) { nativeLength = technicalProfile || request.profile === 'road' ? request.targetDistanceKm : request.targetDistanceKm * .8; nativeSeed = request.profile === 'road' ? 3 : 4 }
       if (attempt === 4 && nativeRound) { nativeLength = request.targetDistanceKm * .65; nativeSeed = 1 }
       const scale = lastNativeDistance > request.targetDistanceKm * 1.4 ? Math.max(.35, request.targetDistanceKm / lastNativeDistance) : 1
       const simpleReturn = autoRound && attempt === 5
@@ -136,7 +137,7 @@ export class OrsRoutingProvider implements RoutingProvider {
       try {
         const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/v2/directions/${profile}/geojson`, {
           method: 'POST', headers: { Authorization: this.key, 'Content-Type': 'application/json', Accept: 'application/geo+json, application/json' },
-          body: JSON.stringify({ coordinates, radiuses: coordinates.map((_,index) => adjustEndpoint && (index === 0 || index === coordinates.length - 1) ? 750 : 500), elevation: true, instructions: false, units: 'm', preference: request.preferences.safety === 'direct' ? 'shortest' : 'recommended', extra_info: ['surface', 'waytype', 'waycategory', 'steepness', ...(technicalProfile ? ['traildifficulty'] : [])], options: { avoid_features: allowShortSteps ? ['ferries', 'fords'] : ['steps', 'ferries', 'fords'], profile_params: { weightings: { steepness_difficulty: steepness } }, ...(closedAreas && !nativeRound && request.targetDistanceKm <= 150 ? { avoid_polygons: closedAreas } : {}), ...(nativeRound ? { round_trip: { length: nativeLength * 1000, points: technicalProfile || attempt >= 2 ? 2 : 3, seed: nativeSeed } } : {}) } }),
+          body: JSON.stringify({ coordinates, radiuses: coordinates.map((_,index) => adjustEndpoint && (index === 0 || index === coordinates.length - 1) ? 750 : 500), elevation: true, instructions: false, units: 'm', preference: request.preferences.safety === 'direct' ? 'shortest' : 'recommended', extra_info: ['surface', 'waytype', 'waycategory', 'steepness', ...(technicalProfile ? ['traildifficulty'] : [])], options: { avoid_features: allowShortSteps ? ['ferries', 'fords'] : ['steps', 'ferries', 'fords'], profile_params: { weightings: { steepness_difficulty: steepness } }, ...(closedAreas && !nativeRound && request.targetDistanceKm <= 150 ? { avoid_polygons: closedAreas } : {}), ...(nativeRound ? { round_trip: { length: nativeLength * 1000, points: technicalProfile || request.profile === 'road' || attempt >= 2 ? 2 : 3, seed: nativeSeed } } : {}) } }),
           signal: routingSignal(Math.max(1_000, Math.min(12_000, 35_000 - (Date.now() - startedAt))), signal), redirect: 'error', cache: 'no-store',
         })
         const payload = await response.json().catch(() => ({})) as OrsPayload
@@ -148,13 +149,27 @@ export class OrsRoutingProvider implements RoutingProvider {
           if (response.status === 401 || response.status === 403) throw new RoutingError('ROUTER_CONFIG')
           throw new RoutingError(response.status === 504 || response.status === 408 ? 'ROUTER_TIMEOUT' : 'ROUTER_UNAVAILABLE')
         }
-        const feature = payload.features?.[0], props = feature?.properties, shape = feature?.geometry?.coordinates
+        const feature = payload.features?.[0], props = feature?.properties
+        let shape = feature?.geometry?.coordinates
         if (feature?.geometry?.type !== 'LineString' || !Array.isArray(shape) || shape.some(point => !Array.isArray(point) || point.length < 2 || !point.slice(0,2).every(Number.isFinite))) throw new RoutingError('ROUTE_QUALITY_FAILED')
-        const points = shape.map(point => [point[0],point[1]] as Coordinate)
-        const km = (props?.summary?.distance ?? 0) / 1000, seconds = props?.summary?.duration ?? 0
+        let points = shape.map(point => [point[0],point[1]] as Coordinate)
+        let km = (props?.summary?.distance ?? 0) / 1000, seconds = props?.summary?.duration ?? 0
+        let extras = props?.extras ?? {}
         if (nativeRound && Number.isFinite(km) && km > 0) lastNativeDistance = km
         if (!Number.isFinite(seconds) || seconds <= 0) throw new RoutingError('ROUTE_QUALITY_FAILED')
         validateRoutedGeometry(points, km, request, adjustEndpoint ? .75 : .5)
+        if (autoRound) {
+          const cleaned = removeRoundTripSpurs(points)
+          if (cleaned) {
+            extras = retainExtraRanges(extras, cleaned.edges, points.length)
+            const ratio = cleaned.lengthKm / cleaned.originalKm
+            shape = cleaned.vertices.map(index => shape![index])
+            points = cleaned.coordinates
+            km *= ratio
+            seconds *= ratio
+            validateRoutedGeometry(points, km, request)
+          }
+        }
         const affected = closures ? closureIntersections(points, closures.closures) : []
         if (affected.length) {
           if (km <= 150) closedAreas = avoidClosedAreas(closureExclusionPoints(affected))
@@ -163,12 +178,12 @@ export class OrsRoutingProvider implements RoutingProvider {
         const engine = payload.metadata?.engine
         const graphVersion = validIso(engine?.graph_date) ?? 'unknown'
         const version = typeof engine?.version === 'string' ? engine.version.slice(0, 50) : ''
-        const rawSections = orsSections(points, props?.extras ?? {}, graphVersion)
+        const rawSections = orsSections(points, extras, graphVersion)
         if (!rawSections) throw new RoutingError(mtb ? 'MTB_UNAVAILABLE' : 'ROUTE_QUALITY_FAILED')
         const swiss = enrichSwissNetwork(rawSections, points, mtb, swissDirectory)
         const sections = swiss.analysis
-        const trailChecked = !!orsSections(points, { traildifficulty: props?.extras?.traildifficulty }, graphVersion)
-        const wayTypesChecked = !!orsSections(points, { waytype: props?.extras?.waytype }, graphVersion)
+        const trailChecked = !!orsSections(points, { traildifficulty: extras.traildifficulty }, graphVersion)
+        const wayTypesChecked = !!orsSections(points, { waytype: extras.waytype }, graphVersion)
         const summary = sectionBreakdown(sections.sections)
         if (allowShortSteps && (summary.stepsKm > .05 || summary.ferryKm > .001 || !orsSections(points, { waycategory: props?.extras?.waycategory, waytype: props?.extras?.waytype }, graphVersion))) throw new RoutingError('NO_ROUTE')
         const difficulty = trailDifficulty(sections, level)
@@ -179,11 +194,11 @@ export class OrsRoutingProvider implements RoutingProvider {
         // passes geometry, closures and difficulty checks remains a candidate.
         if (quality && (!quality.closed || !Number.isFinite(quality.score))) throw new RoutingError('ROUTE_QUALITY_FAILED')
         const officialKm = sections.sections.reduce((sum, section) => sum + (section.officialNetwork ? section.endKm - section.startKm : 0), 0)
-        const score = (quality?.score ?? 0) + (quality ? quality.distanceDeviation * 30 : 0) + Math.min(50, summary.stepsKm * 100) + (mtb && request.preferences.surface !== 'mostly-paved' ? 45 * summary.pavedKm / km : 0) + (request.profile === 'road' || request.preferences.surface === 'mostly-paved' ? 120 * summary.unpavedKm / km : 0) - (mtb ? 12 * officialKm / km : 0)
+        const score = (quality?.score ?? 0) + (quality ? quality.distanceDeviation * 10 + quality.repeatedShare * 160 + Math.min(100, quality.longestRepeatedKm * 18) : 0) + Math.min(50, summary.stepsKm * 100) + (mtb && request.preferences.surface !== 'mostly-paved' ? 45 * summary.pavedKm / km : 0) + (request.profile === 'road' || request.preferences.surface === 'mostly-paved' ? 120 * summary.unpavedKm / km : 0) - (mtb ? 12 * officialKm / km : 0)
         const distances = cumulativeDistances(points)
         const generated: Waypoint[] = autoRound ? [.25,.5,.75].map((fraction,index) => ({ id: `generated-ors-${index}`, kind: 'generated', label: `Generated anchor ${index + 1}`, coordinate: points[distances.findIndex(distance => distance >= distances.at(-1)! * fraction)] })) : []
         candidates.push({ coordinates: points, heights: shape.map(point => point[2]), km, seconds, sections, networkUpdatedAt: swiss.updatedAt, graphVersion, osmDate: validIso(engine?.osm_date), version, anchors: generated, quality, score })
-        if (!autoRound || (quality?.acceptable && quality.repeatedShare <= .05 && (!mtb || summary.unpavedKm / km >= .35) && (request.profile !== 'road' || summary.unpavedKm / km < .02))) break
+        if (!autoRound || (quality?.acceptable && quality.repeatedShare <= .025 && quality.longestRepeatedKm <= .25 && (!mtb || summary.unpavedKm / km >= .35) && (request.profile !== 'road' || summary.unpavedKm / km < .02))) break
       } catch (error) {
         signal?.throwIfAborted()
         failure = error
