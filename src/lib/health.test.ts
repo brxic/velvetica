@@ -36,4 +36,12 @@ describe('summarizeHealth', () => {
     vi.stubEnv('ROUTING_PROVIDER', 'valhalla'); vi.stubEnv('VALHALLA_URL', '')
     expect((await checkRouting()).status).toBe('down')
   })
+  it('reports a dedicated router with missing Swiss data as down even if Valhalla responds', async () => {
+    vi.stubEnv('ROUTING_PROVIDER', 'valhalla')
+    vi.stubEnv('VALHALLA_URL', 'http://router:8002')
+    vi.stubEnv('ROUTING_SERVICE_TOKEN', 'test-token')
+    vi.stubEnv('ROUTING_SWISS_DATA_DIR', '')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ version: '3.9.1', tileset_last_modified: 123 })))
+    expect((await checkRouting()).status).toBe('down')
+  })
 })

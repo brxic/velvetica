@@ -10,6 +10,8 @@ export type RouteQuality = {
   distanceDeviation: number
   repeatedShare: number
   radialExcess: number
+  longestRepeatedKm: number
+  closed: boolean
   acceptable: boolean
 }
 
@@ -39,7 +41,7 @@ function stableBearing(origin: Coordinate) {
   return Math.abs(Math.round(origin[0] * 10_000 + origin[1] * 1_000)) % 360
 }
 
-export function createRoundTripSeeds(origin: Coordinate, targetDistanceKm: number, radiusScale = 1): RoundTripSeed[] {
+export function createRoundTripSeeds(origin: Coordinate, targetDistanceKm: number, radiusScale = 1, family: 'triangle' | 'petal' | 'corridor' = 'triangle'): RoundTripSeed[] {
   const baseBearing = stableBearing(origin)
   const radius = targetDistanceKm / 5.25 * radiusScale
   const rotations = [0, 60, 120, 180, 240, 300]
@@ -47,8 +49,14 @@ export function createRoundTripSeeds(origin: Coordinate, targetDistanceKm: numbe
   return rotations.map((rotation, index) => {
     const bearing = baseBearing + rotation
     return {
-      id: `triangle-${index}-${radiusScale.toFixed(2)}`,
-      locations: [
+      id: `${family}-${index}-${radiusScale.toFixed(2)}`,
+      locations: family === 'corridor' ? [
+        destination(origin, radius * 1.25, bearing - 16),
+        destination(origin, radius * 1.95, bearing + 16),
+      ] : family === 'petal' ? [
+        destination(origin, radius * 1.35, bearing - 35),
+        destination(origin, radius * 1.65, bearing + 35),
+      ] : [
         destination(origin, radius, bearing),
         destination(origin, radius * 1.06, bearing + 112),
         destination(origin, radius * .92, bearing + 232),
@@ -67,7 +75,7 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
   const scaleX = 111_195 * Math.cos(origin[1] * Math.PI / 180)
   const geometryKm = coordinates.slice(1).reduce((sum, point, index) => sum + distanceKm(coordinates[index], point), 0)
   const stepKm = Math.max(.025, geometryKm / 25_000)
-  let total = 0, repeated = 0
+  let total = 0, repeated = 0, run = 0, longest = 0
   for (let index = 1; index < coordinates.length; index++) {
     const a = coordinates[index - 1], b = coordinates[index]
     const length = distanceKm(a, b)
@@ -85,8 +93,12 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
       for (let ox = -1; ox <= 1 && !duplicate; ox++) for (let oy = -1; oy <= 1 && !duplicate; oy++) {
         duplicate = (cells.get(`${cx + ox},${cy + oy}`) ?? []).some((visit) => station - visit.station > .05 && Math.hypot(x - visit.x, y - visit.y) < 15 && Math.abs(dx / magnitude * visit.dx + dy / magnitude * visit.dy) > .94)
       }
-      if (duplicate) repeated += length / steps
-      else {
+      if (duplicate) {
+        repeated += length / steps
+        run += length / steps
+        longest = Math.max(longest, run)
+      } else {
+        run = 0
         const key = `${cx},${cy}`
         const visits = cells.get(key) ?? []
         visits.push({ x, y, dx: dx / magnitude, dy: dy / magnitude, station }); cells.set(key, visits)
@@ -94,7 +106,7 @@ function repeatedDistanceShare(coordinates: Coordinate[]) {
     }
     total += length
   }
-  return total ? repeated / total : 1
+  return { share: total ? repeated / total : 1, longest }
 }
 
 export function evaluateRoundTrip(
@@ -104,19 +116,20 @@ export function evaluateRoundTrip(
   targetDistanceKm: number,
 ): RouteQuality {
   if (coordinates.length < 3 || coordinates.length > 20_000 || !Number.isFinite(targetDistanceKm) || targetDistanceKm <= 0 || !Number.isFinite(actualDistanceKm) || actualDistanceKm <= 0 || !origin.every(Number.isFinite) || !coordinates.every((point) => point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90)) {
-    return { score: Number.POSITIVE_INFINITY, distanceDeviation: 1, repeatedShare: 1, radialExcess: 1, acceptable: false }
+    return { score: Number.POSITIVE_INFINITY, distanceDeviation: 1, repeatedShare: 1, radialExcess: 1, longestRepeatedKm: Infinity, closed: false, acceptable: false }
   }
 
   const distanceDeviation = Math.abs(actualDistanceKm - targetDistanceKm) / targetDistanceKm
-  const repeatedShare = repeatedDistanceShare(coordinates)
+  const repetition = repeatedDistanceShare(coordinates)
+  const repeatedShare = repetition.share
   const maximumRadius = coordinates.reduce((maximum, coordinate) => Math.max(maximum, distanceKm(origin, coordinate)), 0)
   const allowedRadius = Math.max(3, targetDistanceKm * .42)
   const radialExcess = Math.max(0, maximumRadius / allowedRadius - 1)
-  const score = distanceDeviation * 55 + repeatedShare * 180 + radialExcess * 70
+  const score = distanceDeviation * 65 + repeatedShare * 180 + radialExcess * 70 + Math.min(15, repetition.longest * 2)
   const closed = distanceKm(coordinates[0], coordinates.at(-1)!) < .5 && distanceKm(coordinates[0], origin) < .5
-  const acceptable = closed && distanceDeviation <= .18 && repeatedShare <= .10 && radialExcess <= .12
+  const acceptable = closed && distanceDeviation <= .10 && repeatedShare <= .10 && radialExcess <= .12
 
-  return { score: Math.round(score * 100) / 100, distanceDeviation, repeatedShare, radialExcess, acceptable }
+  return { score: Math.round(score * 100) / 100, distanceDeviation, repeatedShare, radialExcess, longestRepeatedKm: repetition.longest, closed, acceptable }
 }
 
 export function compareRouteQuality(a: RouteQuality, b: RouteQuality) {
@@ -124,5 +137,5 @@ export function compareRouteQuality(a: RouteQuality, b: RouteQuality) {
 }
 
 export function usableRoundTrip(quality: RouteQuality) {
-  return Number.isFinite(quality.score) && quality.repeatedShare <= .45 && quality.radialExcess <= .5 && quality.distanceDeviation <= .55
+  return quality.closed && Number.isFinite(quality.score) && quality.repeatedShare <= .25 && quality.radialExcess <= .5 && quality.distanceDeviation <= .40
 }

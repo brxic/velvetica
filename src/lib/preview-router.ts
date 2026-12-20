@@ -1,8 +1,8 @@
 import type { BikeProfile, Coordinate, PlannedRoute, PlanningRequest } from './domain'
 import { createRouteName } from './route-name'
 
-const speed: Record<BikeProfile, number> = { road: 25, gravel: 20, touring: 18, city: 17 }
-const asphalt: Record<BikeProfile, number> = { road: 96, gravel: 62, touring: 84, city: 91 }
+const speed: Record<BikeProfile, number> = { road: 25, gravel: 20, touring: 18, city: 17, mtb: 14 }
+const asphalt: Record<BikeProfile, number> = { road: 96, gravel: 62, touring: 84, city: 91, mtb: 40 }
 
 function destination(origin: Coordinate, distanceKm: number, bearingDeg: number): Coordinate {
   const radius = 6371
@@ -45,14 +45,14 @@ export function planPreviewRoute(request: PlanningRequest): PlannedRoute {
   }
   const distanceKm = coordinates.slice(1).reduce((sum, point, index) => sum + haversine(coordinates[index], point), 0)
   const climbingFactor = request.preferences.climbing === 'avoid' ? .62 : request.preferences.climbing === 'challenge' ? 1.45 : 1
-  const elevationGainM = Math.round(distanceKm * (request.profile === 'road' ? 8.2 : request.profile === 'gravel' ? 10.4 : 6.3) * climbingFactor)
+  const elevationGainM = Math.round(distanceKm * (request.profile === 'road' ? 8.2 : request.profile === 'gravel' ? 10.4 : request.profile === 'mtb' ? 16 : 6.3) * climbingFactor)
   const surfaceAdjustment = request.preferences.surface === 'mostly-paved' ? 4 : request.preferences.surface === 'unpaved-friendly' ? -20 : 0
   const elevationProfile = Array.from({ length: 48 }, (_, index) => Math.round(410 + Math.sin(index / 4.2) * 65 * climbingFactor + Math.sin(index / 1.9) * 18 + index * (request.mode === 'round-trip' ? 0 : 1.4)))
   const createdAt = new Date().toISOString()
 
   return {
     id: crypto.randomUUID(), name: createRouteName(request.locale, request.profile, request.mode, request.waypoints),
-    createdAt, profile: request.profile, mode: request.mode,
+    createdAt, profile: request.profile, mode: request.mode, preferences: request.preferences,
     geometry: { type: 'LineString', coordinates }, waypoints: request.waypoints,
     metrics: {
       distanceKm: Math.round(distanceKm * 10) / 10,

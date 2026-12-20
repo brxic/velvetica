@@ -1,5 +1,9 @@
 import { Pool } from 'pg'
 import { createClient } from 'redis'
+import { isOsmIndexCurrent } from './routing/osm-way-index'
+import { loadSwissClosures } from './routing/swiss-closures'
+import { swissNetworksReady } from './routing/swiss-network'
+import { ORS_URL } from './routing/ors'
 
 export type HealthState = 'up' | 'down' | 'disabled'
 
@@ -32,6 +36,25 @@ export function summarizeHealth(checks: HealthChecks) {
 export async function checkRouting(): Promise<HealthCheck> {
   const startedAt = performance.now()
 
+  if (process.env.ROUTING_PROVIDER === 'ors') {
+    if (!process.env.ORS_API_KEY) return unavailable(startedAt)
+    try {
+      const response = await fetch(`${ORS_URL}/v2/directions/cycling-regular?start=7.5886,47.5596&end=7.592,47.562`, { headers: { Authorization: process.env.ORS_API_KEY }, next: { revalidate: 300 }, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) })
+      if (!response.ok) return unavailable(startedAt)
+      const body = await response.json()
+      return body.features?.[0]?.geometry?.coordinates?.length > 1 ? { status: 'up', latencyMs: elapsed(startedAt), version: 'openrouteservice (HeiGIT)' } : unavailable(startedAt)
+    } catch { return unavailable(startedAt) }
+  }
+
+  if (process.env.ROUTING_PROVIDER === 'remote') {
+    if (!process.env.ROUTING_REMOTE_URL || !process.env.ROUTING_REMOTE_TOKEN) return unavailable(startedAt)
+    try {
+      const response = await fetch(`${process.env.ROUTING_REMOTE_URL.replace(/\/$/, '')}/api/health`, { headers: { Authorization: `Bearer ${process.env.ROUTING_REMOTE_TOKEN}` }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error', cache: 'no-store' })
+      const data = await response.json()
+      return response.ok && data.checks?.routing?.status === 'up' ? { status: 'up', latencyMs: elapsed(startedAt), version: data.checks.routing.version ?? 'remote' } : unavailable(startedAt)
+    } catch { return unavailable(startedAt) }
+  }
+
   if (process.env.ROUTING_PROVIDER === 'fossgis') {
     try {
       const base = (process.env.FOSSGIS_URL ?? 'https://routing.openstreetmap.de/routed-bike').replace(/\/$/, '')
@@ -55,7 +78,8 @@ export async function checkRouting(): Promise<HealthCheck> {
     })
 
     if (!response.ok) return unavailable(startedAt)
-    const payload = (await response.json()) as { version?: string }
+    const payload = (await response.json()) as { version?: string; tileset_last_modified?: number }
+    if (process.env.ROUTING_SERVICE_TOKEN && (!loadSwissClosures() || !swissNetworksReady() || !isOsmIndexCurrent(String(payload.tileset_last_modified ?? 'unknown')))) return unavailable(startedAt)
     return { status: 'up', latencyMs: elapsed(startedAt), version: payload.version }
   } catch {
     return unavailable(startedAt)

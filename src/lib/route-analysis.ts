@@ -1,4 +1,4 @@
-import type { Coordinate, PlannedRoute } from './domain'
+import type { Coordinate, PlannedRoute, RouteSections } from './domain'
 import { distanceKm } from './routing/round-trip-quality'
 
 export type RouteAnalysisSample = {
@@ -138,4 +138,27 @@ export function gradeGradientStops(analysis: RouteAnalysis, maximumStops = 96) {
   const unique = selected.filter((sample, index) => index === selected.length - 1 || sample.lineProgress < selected[index + 1].lineProgress)
   if (unique.length < 2) return [0, unique[0]?.color ?? '#e00112', 1, unique[0]?.color ?? '#e00112'] as Array<number | string>
   return unique.flatMap((sample) => [sample.lineProgress, sample.color])
+}
+
+/** Convert a monotonically ordered series of geometry stations to MapLibre progress. */
+export function sectionGradientStops(coordinates: Coordinate[], analysis: RouteSections, colorFor: (section: RouteSections['sections'][number]) => string) {
+  const distances = cumulativeDistances(coordinates), projected = mercatorDistances(coordinates)
+  const totalProjected = projected.at(-1) ?? 0
+  if (!totalProjected || !analysis.sections.length) return ['#777b82'] as [string, ...(string | number)[]]
+  const stops: [string, ...(string | number)[]] = [colorFor(analysis.sections[0])]
+  let previous = stops[0], index = 1
+  for (const section of analysis.sections.slice(1)) {
+    const color = colorFor(section)
+    if (color === previous) continue
+    const station = section.startKm
+    while (index < distances.length - 1 && distances[index] < station) index++
+    const span = distances[index] - distances[index - 1]
+    const ratio = span ? Math.max(0, Math.min(1, (station - distances[index - 1]) / span)) : 0
+    const progress = (projected[index - 1] + (projected[index] - projected[index - 1]) * ratio) / totalProjected
+    if (progress > 0 && progress < 1 && (stops.length === 1 || progress > Number(stops[stops.length - 2]))) {
+      stops.push(progress, color)
+      previous = color
+    }
+  }
+  return stops
 }

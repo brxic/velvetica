@@ -1,0 +1,25 @@
+graphhopper:
+  datareader.file: /data/switzerland.osm.pbf
+  graph.location: /work/graph-cache
+  profiles:
+    - name: road
+      custom_model_files: [racingbike.json]
+    - name: gravel
+      custom_model_files: [bike.json]
+    - name: touring
+      custom_model_files: [bike.json]
+    - name: city
+      custom_model_files: [bike.json]
+  profiles_ch: []
+  profiles_lm: []
+  graph.encoded_values: bike_access,bike_average_speed,bike_priority,racingbike_access,racingbike_average_speed,racingbike_priority,road_class,road_environment,road_access,surface,smoothness,track_type,bike_network,osm_way_id,roundabout,bike_road_access,mtb_rating,hike_rating,country
+  import.osm.ignored_highways: motorway,trunk,construction
+
+  routing.max_visited_nodes: 2000000
+server:
+  application_connectors:
+    - type: http
+      port: 8989
+  admin_connectors:
+    - type: http
+      port: 8990

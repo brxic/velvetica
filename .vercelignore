@@ -1,6 +1,8 @@
 # Local-only infrastructure and generated routing data
 compose.yaml
 infrastructure/
+.data/
+routing-assets/
 
 # Development and test artifacts
 coverage/

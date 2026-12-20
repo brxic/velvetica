@@ -15,7 +15,7 @@ Mit Velvetia planst du Fahrradrouten in der Schweiz und bearbeitest ihren Verlau
 - Deutsche und englische Oberfläche, helles und dunkles Design sowie PWA-Installation.
 - Optionale Versorgungsebene mit Trinkwasser, Verpflegung und Lebensmittelgeschäften im Routenkorridor. Stopps werden mit berechnetem Umweg vorgeschlagen und erst nach Bestätigung eingefügt; der übrige Verlauf bleibt erhalten.
 
-Zur Auswahl stehen Rennrad, Gravel, Freizeit/Touring und Alltag/City. Mountainbike wird nicht unterstützt. Der öffentliche FOSSGIS-Router verwendet für alle Fahrradtypen dasselbe Profil; die Unterscheidung und zusätzliche Routenwünsche benötigen Valhalla. Die Länderabdeckung ist konfigurierbar, aktuell ist die Schweiz eingerichtet.
+Zur Auswahl stehen Rennrad, Gravel, Freizeit/Touring, Alltag/City und Mountainbike (mit openrouteservice oder lokalem Valhalla und versioniertem OSM-Wegindex). Für Mountainbike lassen sich erfasste Trail-Schwierigkeitsgrenzen auswählen. Der öffentliche FOSSGIS-Router verwendet für alle Fahrradtypen dasselbe Profil; die Unterscheidung und zusätzliche Routenwünsche benötigen openrouteservice oder Valhalla. Die Länderabdeckung ist konfigurierbar, aktuell ist die Schweiz eingerichtet.
 
 Der ursprüngliche [Umsetzungsplan](./VELVETIA_UMSETZUNGSPLAN.md) beschreibt auch noch nicht implementierte Ausbaustufen.
 
@@ -90,7 +90,7 @@ Die vollständige lokale Routing- und Datenumgebung ist in [docs/LOCAL_INFRASTRU
 
 ## Testdeployment auf Vercel
 
-Das Repository ist für einen Vercel-Import über GitHub vorbereitet. Ohne zusätzliche Environment Variables verwendet es den fair-use FOSSGIS-OSM-Fahrradrouter und die offizielle swisstopo-Höhenprofil-API; lokale Docker-Dienste werden nicht vorausgesetzt oder hochgeladen. Für grössere Nutzung wird Valhalla separat gehostet.
+Das Repository ist für einen Vercel-Import über GitHub vorbereitet. Für Produktion verwendet Velvetia standardmässig openrouteservice mit serverseitigem `ORS_API_KEY`, der offiziellen swisstopo-Höhenprofil-API und kompakten amtlichen Wegindizes. Lokale Docker-Dienste werden nicht vorausgesetzt oder hochgeladen. Valhalla bleibt als eigener Router verfügbar.
 
 Die vollständige Anleitung und die spätere Umschaltung auf eine externe Valhalla-Instanz stehen in [docs/VERCEL_DEPLOYMENT.md](./docs/VERCEL_DEPLOYMENT.md).
 

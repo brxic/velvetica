@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlannedRoute } from './domain'
-import { analyzeRoute, cumulativeDistances, gradeColor, gradeGradientStops, nearestSampleIndex } from './route-analysis'
+import { analyzeRoute, cumulativeDistances, gradeColor, gradeGradientStops, nearestSampleIndex, sectionGradientStops } from './route-analysis'
 
 function route(elevations: number[]): PlannedRoute {
   const coordinates = elevations.map((_, index) => [7.4, 46.9 + index * .001] as [number, number])
@@ -8,6 +8,19 @@ function route(elevations: number[]): PlannedRoute {
 }
 
 describe('route analysis', () => {
+  it('positions surface color transitions according to geometry distance', () => {
+    const coordinates: [number, number][] = [[7, 47], [7.001, 47], [7.1, 47]]
+    const length = cumulativeDistances(coordinates).at(-1)!
+    const sections = { source: 'valhalla' as const, graphVersion: 'test', geometryLengthKm: length, matchedLengthKm: length, sections: [
+      { startKm: 0, endKm: length * .5, surface: 'paved' },
+      { startKm: length * .5, endKm: length, surface: 'gravel' },
+    ] }
+    const stops = sectionGradientStops(coordinates, sections, section => section.surface!)
+    expect(stops).toHaveLength(3)
+    expect(stops[0]).toBe('paved')
+    expect(stops[1]).toBeCloseTo(.5, 4)
+    expect(stops[2]).toBe('gravel')
+  })
   it('preserves elevation peaks between sparse geometry vertices', () => {
     const sparse = route([500, 600, 500])
     sparse.geometry.coordinates = [[7, 47], [7.1, 47]]

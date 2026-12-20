@@ -1,0 +1,45 @@
+# Run from repository root with: docker compose -f infrastructure/routing-service/compose.yaml up -d
+# Existing graph and geodata are prepared separately and mounted read-only.
+name: velvetia-routing-service
+services:
+  router:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    restart: unless-stopped
+    environment:
+      tile_urls: https://download.geofabrik.de/europe/switzerland-latest.osm.pbf
+      serve_tiles: "True"
+      use_tiles_ignore_pbf: "True"
+      server_threads: "2"
+    volumes:
+      - ${VALHALLA_DATA_DIR:?path to prepared graph}:/custom_files
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8002/status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 10m
+  routing-service:
+    build:
+      context: ../..
+      dockerfile: infrastructure/routing-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      router:
+        condition: service_healthy
+    environment:
+      ROUTING_PROVIDER: valhalla
+      VALHALLA_URL: http://router:8002
+      ROUTING_FALLBACK: none
+      ROUTING_SERVICE_TOKEN: ${ROUTING_SERVICE_TOKEN:?set a long random token}
+      ROUTING_OSM_WAY_INDEX: /routing-data/osm-ways.sqlite
+      ROUTING_SWISS_DATA_DIR: /routing-data
+      ROUTING_ELEVATION_SOURCE: swisstopo
+    volumes:
+      - ${ROUTING_DATA_DIR:?path to prepared Swiss data}:/routing-data:ro
+    ports:
+      - "127.0.0.1:8300:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5

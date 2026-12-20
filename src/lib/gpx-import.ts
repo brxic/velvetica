@@ -57,7 +57,7 @@ function baseName(fileName: string) {
 }
 
 function speedFor(profile: BikeProfile) {
-  return ({ road: 24, gravel: 18, touring: 19, city: 16 })[profile]
+  return ({ road: 24, gravel: 18, touring: 19, city: 16, mtb: 14 })[profile]
 }
 
 export function parseGpx(text: string, fileName: string, locale: Locale, profile: BikeProfile): PlannedRoute {

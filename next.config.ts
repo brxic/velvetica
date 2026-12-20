@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   distDir: process.env.VELVETIA_QA_DIST_DIR || '.next',
+  outputFileTracingIncludes: {
+    '/api/routes/plan': ['./routing-assets/*.gpkg'],
+  },
   async headers() {
     return ['/sw.js', '/pwa-build.js'].map((source) => ({
       source,

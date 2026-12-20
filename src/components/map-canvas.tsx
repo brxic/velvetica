@@ -5,7 +5,8 @@ import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, Marker } from 'maplibre-gl'
 import type { Coordinate, Locale, PlannedRoute, Waypoint } from '@/lib/domain'
 import { SWITZERLAND } from '@/lib/domain'
-import { analyzeRoute, gradeGradientStops } from '@/lib/route-analysis'
+import { analyzeRoute, gradeGradientStops, sectionGradientStops } from '@/lib/route-analysis'
+import { surfaceCategory, surfaceColors } from '@/lib/routing/section-analysis'
 import { mapInsets } from '@/lib/map-layout'
 import { darkBasemapPaint, originalBasemapPaint, type MapPaintPatch, type MapTheme } from '@/lib/map-theme'
 import { locationAccuracyRing, type RideFix } from '@/lib/ride-progress'
@@ -35,11 +36,12 @@ type Props = {
   comparisonRoute?: PlannedRoute | null
   previewSegment?: Coordinate[]
   pickingPoint?: boolean
+  colorBySurface?: boolean
 }
 
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] })
 
-export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onWaypointMove, onRouteShape, activeProfileIndex, onActiveProfileIndexChange, locale, readOnly = false, theme = 'light', riding = false, rideFix = null, following = false, onFollowChange, editing = true, onWaypointSelect, supplyPois, onSupplySelect, onSavedRouteSelect, comparisonRoute, previewSegment, pickingPoint = false }: Props) {
+export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onWaypointMove, onRouteShape, activeProfileIndex, onActiveProfileIndexChange, locale, readOnly = false, theme = 'light', riding = false, rideFix = null, following = false, onFollowChange, editing = true, onWaypointSelect, supplyPois, onSupplySelect, onSavedRouteSelect, comparisonRoute, previewSegment, pickingPoint = false, colorBySurface = false }: Props) {
   const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const themeRef = useRef(theme)
   const themeUpdateRef = useRef<() => void>(() => {})
@@ -261,7 +263,9 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
       const activeSource = map.getSource('active-route') as GeoJSONSource | undefined
       if (activeRoute) {
         activeSource?.setData({ type: 'Feature', properties: {}, geometry: activeRoute.geometry })
-        map.setPaintProperty('active-route-line', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], ...(comparisonRoute ? [0, '#e00112', 1, '#e00112'] : gradeGradientStops(analysis))])
+        const sections = activeRoute.metrics.routeSections
+        const surfaceStops = !comparisonRoute && !riding && colorBySurface && sections ? sectionGradientStops(activeRoute.geometry.coordinates as Coordinate[], sections, section => surfaceColors[surfaceCategory(section)]) : null
+        map.setPaintProperty('active-route-line', 'line-gradient', surfaceStops ? surfaceStops.length === 1 ? ['interpolate', ['linear'], ['line-progress'], 0, surfaceStops[0], 1, surfaceStops[0]] : ['step', ['line-progress'], surfaceStops[0], ...surfaceStops.slice(1)] : ['interpolate', ['linear'], ['line-progress'], ...(comparisonRoute ? [0, '#e00112', 1, '#e00112'] : gradeGradientStops(analysis))])
       } else activeSource?.setData(emptyCollection())
       const savedSource = map.getSource('saved-routes') as GeoJSONSource | undefined
       savedSource?.setData({ type: 'FeatureCollection', features: savedRoutes.filter((route) => route.id !== activeRoute?.id).map((route) => ({ type: 'Feature', properties: { id: route.id }, geometry: route.geometry })) })
@@ -269,7 +273,7 @@ export function MapCanvas({ activeRoute, savedRoutes, waypoints, onMapClick, onW
     }
     if (map.getSource('active-route')) update(); else map.once('load', update)
     return () => { map.off('load', update) }
-  }, [activeRoute, savedRoutes, readOnly, analysis, comparisonRoute])
+  }, [activeRoute, savedRoutes, readOnly, analysis, comparisonRoute, colorBySurface, riding])
 
   useEffect(() => {
     const map = mapRef.current

@@ -3,6 +3,7 @@ import { prepareSupplyStop, projectOnRoute, spliceSupplyStop, type SupplyPoi } f
 import type { Coordinate, PlannedRoute } from './domain'
 import { rideTestRoute } from '../../test-fixtures/ride-route'
 import { plannedRouteSchema } from './route-schema'
+import { cumulativeDistances } from './route-analysis'
 
 const coordinates: Coordinate[] = Array.from({ length: 21 }, (_, i) => [7.44 + i * .001, 46.95])
 const route: PlannedRoute = { ...rideTestRoute, geometry: { type: 'LineString', coordinates }, waypoints: [{ id: 'a', kind: 'start', label: 'Bern', coordinate: coordinates[0] }, { id: 'b', kind: 'end', label: 'Ziel', coordinate: coordinates.at(-1)! }], metrics: { ...rideTestRoute.metrics, surfaceAnalyzed: false } }
@@ -24,6 +25,24 @@ describe('supply stop geometry', () => {
     expect(result.addedKm).toBeGreaterThan(0)
     expect(plannedRouteSchema.safeParse(result.route).success).toBe(true)
     expect(route.waypoints).toHaveLength(2)
+  })
+  it('recalculates section-based surfaces using only the removed and inserted distance', () => {
+    const prepared = prepareSupplyStop(route, poi, 'de')
+    const total = prepared.distances.at(-1)!
+    const from = prepared.distances[prepared.from], to = prepared.distances[prepared.to]
+    const analysis = { source: 'valhalla' as const, graphVersion: 'test-graph', geometryLengthKm: total, matchedLengthKm: total, sections: [
+      { startKm: 0, endKm: from, surface: 'paved', wayId: 1 },
+      { startKm: from, endKm: to, surface: 'gravel', wayId: 2 },
+      { startKm: to, endKm: total, surface: 'paved', wayId: 3 },
+    ] }
+    const original = { ...route, metrics: { ...route.metrics, surfaceAnalyzed: true, routeSections: analysis } }
+    const leg = legFor(prepared)
+    const length = cumulativeDistances(leg.geometry.coordinates as Coordinate[]).at(-1)!
+    const replacement = { ...leg, metrics: { ...leg.metrics, surfaceAnalyzed: true, routeSections: { ...analysis, geometryLengthKm: length, matchedLengthKm: length, sections: [{ startKm: 0, endKm: length, surface: 'paved', wayId: 4 }] } } }
+    const result = spliceSupplyStop(original, poi, 'de', replacement, prepared).route
+    expect(result.metrics.asphaltPercent).toBe(100)
+    expect(result.metrics.routeSections?.sections.map(section => section.wayId)).toEqual([1, 4, 3])
+    expect(plannedRouteSchema.safeParse(result).success).toBe(true)
   })
   it('rejects distant places, preview routing, missed POIs and disconnected joins', () => {
     expect(() => prepareSupplyStop(route, { ...poi, coordinate: [8, 47] }, 'de')).toThrow('STOP_NOT_POSSIBLE')

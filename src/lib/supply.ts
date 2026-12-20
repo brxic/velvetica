@@ -2,6 +2,8 @@ import { z } from 'zod'
 import type { Coordinate, Locale, PlannedRoute, Waypoint } from './domain'
 import { analyzeRoute, cumulativeDistances } from './route-analysis'
 import { distanceKm } from './routing/round-trip-quality'
+import { trailDifficulty, trailWarnings } from './routing/mtb-quality'
+import { sectionBreakdown, sectionWarnings } from './routing/section-analysis'
 
 export const supplyCategory = z.enum(['water', 'food', 'shop'])
 export type SupplyCategory = z.infer<typeof supplyCategory>
@@ -76,14 +78,32 @@ export function spliceSupplyStop(route: PlannedRoute, poi: SupplyPoi, locale: Lo
   const samples = combined.length > 20_000 ? Array.from({ length: 20_000 }, (_, i) => combined[Math.round(i / 19_999 * (combined.length - 1))]) : combined
   let gain = 0, loss = 0
   for (let i = 1; i < samples.length; i++) { const delta = samples[i].height - samples[i - 1].height; gain += Math.max(0, delta); loss += Math.max(0, -delta) }
-  const hasSurface = route.metrics.surfaceAnalyzed === true && leg.metrics.surfaceAnalyzed === true
-  const weighted = (key: 'asphaltPercent' | 'cyclewayPercent') => Math.round((route.metrics[key] * (beforeKm - removedKm) + leg.metrics[key] * legKm) / afterKm)
+  const oldAnalysis = route.metrics.routeSections, replacementAnalysis = leg.metrics.routeSections
+  const fromKm = prepared.distances[prepared.from], toKm = prepared.distances[prepared.to]
+  const routeSections = oldAnalysis && replacementAnalysis && oldAnalysis.source === replacementAnalysis.source && oldAnalysis.graphVersion !== 'unknown' && oldAnalysis.graphVersion === replacementAnalysis.graphVersion
+    ? {
+        source: oldAnalysis.source, graphVersion: oldAnalysis.graphVersion, geometryLengthKm: afterKm, matchedLengthKm: oldAnalysis.matchedLengthKm * (beforeKm - removedKm) / beforeKm + replacementAnalysis.matchedLengthKm,
+        sections: [
+          ...oldAnalysis.sections.filter((section) => section.startKm < fromKm).map((section) => ({ ...section, endKm: Math.min(fromKm, section.endKm) })),
+          ...replacementAnalysis.sections.map((section) => ({ ...section, startKm: fromKm + section.startKm / replacementAnalysis.geometryLengthKm * legKm, endKm: fromKm + section.endKm / replacementAnalysis.geometryLengthKm * legKm })),
+          ...oldAnalysis.sections.filter((section) => section.endKm > toKm).map((section) => ({ ...section, startKm: Math.max(toKm, section.startKm) + legKm - removedKm, endKm: section.endKm + legKm - removedKm })),
+        ],
+      } : undefined
+  if (route.profile === 'mtb' && routeSections) {
+    const difficulty = trailDifficulty(routeSections, route.preferences?.mtbLevel)
+    if (difficulty.tooHardKm > .001 || difficulty.blockedKm > .001) throw new Error('STOP_NOT_POSSIBLE')
+  }
+  const sectionSummary = routeSections ? sectionBreakdown(routeSections.sections) : undefined
+  const hasSurface = Boolean(sectionSummary) || (!oldAnalysis && !replacementAnalysis && route.metrics.surfaceAnalyzed === true && leg.metrics.surfaceAnalyzed === true)
+  const weighted = (key: 'asphaltPercent' | 'cyclewayPercent') => sectionSummary?.[key] ?? Math.round((route.metrics[key] * (beforeKm - removedKm) + leg.metrics[key] * legKm) / afterKm)
+  const oldSectionWarnings = routeSections && oldAnalysis ? sectionWarnings(oldAnalysis.sections, locale) : []
+  const legSectionWarnings = routeSections && replacementAnalysis ? sectionWarnings(replacementAnalysis.sections, locale) : []
   const imported = route.provenance.routingEngine.startsWith('GPX')
   const candidate: PlannedRoute = {
     ...route, geometry: { type: 'LineString', coordinates }, waypoints: prepared.waypoints,
-    metrics: { distanceKm: Math.round(afterKm * 10) / 10, durationMinutes: Math.max(1, Math.round(route.metrics.durationMinutes * (1 - removedKm / beforeKm) + leg.metrics.durationMinutes)), elevationGainM: Math.round(gain), elevationLossM: Math.round(loss), asphaltPercent: hasSurface ? weighted('asphaltPercent') : 0, cyclewayPercent: hasSurface ? weighted('cyclewayPercent') : 0, surfaceAnalyzed: hasSurface, elevationAnalyzed: hasElevation, elevationProfile: samples.map((s) => s.height), elevationDistancesKm: samples.map((s) => s.km), confidence: route.metrics.confidence },
+    metrics: { distanceKm: Math.round(afterKm * 10) / 10, durationMinutes: Math.max(1, Math.round(route.metrics.durationMinutes * (1 - removedKm / beforeKm) + leg.metrics.durationMinutes)), elevationGainM: Math.round(gain), elevationLossM: Math.round(loss), asphaltPercent: hasSurface ? weighted('asphaltPercent') : 0, cyclewayPercent: hasSurface ? weighted('cyclewayPercent') : 0, surfaceAnalyzed: hasSurface, routeSections, elevationSource: route.metrics.elevationSource === leg.metrics.elevationSource ? route.metrics.elevationSource : undefined, swissNetworkUpdatedAt: routeSections && route.metrics.swissNetworkUpdatedAt === leg.metrics.swissNetworkUpdatedAt ? route.metrics.swissNetworkUpdatedAt : undefined, closureCheckedAt: route.metrics.closureCheckedAt && leg.metrics.closureCheckedAt ? [route.metrics.closureCheckedAt, leg.metrics.closureCheckedAt].sort()[0] : undefined, elevationAnalyzed: hasElevation, elevationProfile: samples.map((s) => s.height), elevationDistancesKm: samples.map((s) => s.km), confidence: route.metrics.confidence },
     provenance: { ...route.provenance, routingEngine: imported ? 'GPX + Zwischenstopp' : route.provenance.routingEngine, primaryDataSource: `${route.provenance.primaryDataSource}; Stopp: ${leg.provenance.routingEngine}`.slice(0, 200), graphVersion: `${route.provenance.graphVersion}; ${leg.provenance.graphVersion}`.slice(0, 100), analyzedAt: new Date().toISOString(), confidence: 'low', dataUpdatedAt: null },
-    warnings: [...new Set([...route.warnings, ...leg.warnings, locale === 'de' ? 'Nur der Abschnitt beim Zwischenstopp wurde neu berechnet. Zugang und Öffnungszeiten vor Ort prüfen.' : 'Only the stop section was recalculated. Check access and opening hours on site.'])].slice(0, 50),
+    warnings: [...new Set([...route.warnings.filter((warning) => !oldSectionWarnings.includes(warning)), ...leg.warnings.filter((warning) => !legSectionWarnings.includes(warning)), ...(routeSections ? sectionWarnings(routeSections.sections, locale) : []), ...(route.profile === 'mtb' && routeSections ? trailWarnings(routeSections, locale, route.preferences?.mtbLevel) : []), locale === 'de' ? 'Nur der Abschnitt beim Zwischenstopp wurde neu berechnet. Zugang und Öffnungszeiten vor Ort prüfen.' : 'Only the stop section was recalculated. Check access and opening hours on site.'])].slice(0, 50),
   }
   return { route: candidate, segment, addedKm: afterKm - beforeKm, addedMinutes: candidate.metrics.durationMinutes - route.metrics.durationMinutes, stopOffsetM: Math.round(projectOnRoute(segment, poi.coordinate).offsetM) }
 }

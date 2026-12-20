@@ -242,6 +242,7 @@ button:active:not(:disabled) { transform: none; }
 .grade-legend { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
 .climb-list button { min-width: 0; min-height: var(--control-height); padding: var(--space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); background: var(--card); border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: var(--text-xs); cursor: pointer; }
 .surface-card strong { font-size: 12px; }
+.surface-card small { display: block; margin-top: 4px; line-height: 1.4; }
 .provenance-card { margin-top: 8px; padding: 10px 0; border: 0; border-radius: 5px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; background: transparent; }
 .provenance-card span { color: var(--muted); font-size: var(--text-xs); }
 .provenance-card strong { overflow: visible; white-space: normal; color: var(--ink); font-size: var(--text-xs); }
@@ -962,3 +963,12 @@ button[aria-busy="true"] { cursor: progress; }
   .workspace-v1 .planner-panel.is-peek, .workspace-v1 .workspace-route.is-peek { max-height: 64px; }
   .workspace-v1 .workspace-route-head .route-name-input { min-height: 32px; font-size: 17px; }
 }
+.surface-map-toggle { display: block; min-height: 36px; width: 100%; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-control); color: inherit; background: transparent; font: inherit; font-size: var(--text-xs); font-weight: 600; cursor: pointer; }
+.surface-map-toggle[aria-pressed="true"] { border-color: var(--red); color: var(--red); }
+.surface-map-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: var(--text-xs); color: var(--muted); }
+.surface-map-legend span { display: flex; align-items: center; gap: 5px; }
+.surface-map-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+
+.workspace-v1 .profile-grid > .profile-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.profile-card:disabled { opacity: .55; cursor: not-allowed; }
+.trail-card { margin-block: 8px; }

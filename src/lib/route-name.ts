@@ -1,8 +1,8 @@
 import type { BikeProfile, Locale, RouteMode, Waypoint } from './domain'
 
 const profileNames: Record<Locale, Record<BikeProfile, string>> = {
-  de: { road: 'Rennrad', gravel: 'Gravel', touring: 'Touring', city: 'City' },
-  en: { road: 'Road', gravel: 'Gravel', touring: 'Touring', city: 'City' },
+  de: { road: 'Rennrad', gravel: 'Gravel', touring: 'Touring', city: 'City', mtb: 'MTB' },
+  en: { road: 'Road', gravel: 'Gravel', touring: 'Touring', city: 'City', mtb: 'MTB' },
 }
 
 export function createRouteName(locale: Locale, profile: BikeProfile, mode: RouteMode, waypoints: Waypoint[]) {

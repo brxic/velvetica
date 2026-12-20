@@ -1,5 +1,5 @@
 export type Locale = 'de' | 'en'
-export type BikeProfile = 'road' | 'gravel' | 'touring' | 'city'
+export type BikeProfile = 'road' | 'gravel' | 'touring' | 'city' | 'mtb'
 export type RouteMode = 'round-trip' | 'one-way'
 
 export type Coordinate = [longitude: number, latitude: number]
@@ -16,6 +16,44 @@ export type Waypoint = {
   kind: 'start' | 'end' | 'via' | 'shaping' | 'generated'
 }
 
+/** Stations refer to cumulative geometry distance, including repeated traversals. */
+export type RouteSection = {
+  startKm: number
+  endKm: number
+  wayId?: number
+  edgeId?: number
+  surface?: string
+  /** Original OSM surface tag. Empty string means the way was found without a tag. */
+  osmSurface?: string
+  smoothness?: string
+  trackType?: string
+  mtbScale?: string
+  mtbUphillScale?: string
+  sacScale?: string
+  trailVisibility?: string
+  bicycleAccess?: string
+  access?: string
+  officialNetwork?: 'mtb' | 'velo'
+  officialSurface?: 'paved' | 'unpaved'
+  officialSingletrail?: boolean
+  use?: string
+  roadClass?: string
+  cycleLane?: string
+  bicycleNetwork?: number
+  gradePercent?: number
+  bridge?: boolean
+  tunnel?: boolean
+  dismount?: boolean
+}
+
+export type RouteSections = {
+  source: 'valhalla' | 'ors'
+  graphVersion: string
+  matchedLengthKm: number
+  geometryLengthKm: number
+  sections: RouteSection[]
+}
+
 export type RouteMetrics = {
   distanceKm: number
   durationMinutes: number
@@ -24,9 +62,13 @@ export type RouteMetrics = {
   asphaltPercent: number
   cyclewayPercent: number
   surfaceAnalyzed?: boolean
+  routeSections?: RouteSections
   elevationAnalyzed?: boolean
   confidence: 'preview' | 'verified'
   elevationProfile: number[]
+  elevationSource?: string
+  swissNetworkUpdatedAt?: string
+  closureCheckedAt?: string
   /** Distance along the geometry for each elevation value; absent on legacy routes. */
   elevationDistancesKm?: number[]
 }
@@ -35,6 +77,7 @@ export type RoutePreferences = {
   surface: 'mostly-paved' | 'balanced' | 'unpaved-friendly'
   climbing: 'avoid' | 'balanced' | 'challenge'
   safety: 'quiet' | 'balanced' | 'direct'
+  mtbLevel?: 'easy' | 'intermediate' | 'advanced'
 }
 
 export type RouteProvenance = {
@@ -55,6 +98,7 @@ export type PlannedRoute = {
   updatedAt?: string
   profile: BikeProfile
   mode: RouteMode
+  preferences?: RoutePreferences
   geometry: GeoJSON.LineString
   waypoints: Waypoint[]
   metrics: RouteMetrics

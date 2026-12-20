@@ -4,8 +4,8 @@ import type { PlannedRoute } from './domain'
 
 const waypoint = z.object({ id: z.string().min(1).max(100), coordinate: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]), label: z.string().max(200), kind: z.enum(['start', 'end', 'via', 'shaping', 'generated']) })
 export const workspaceSchema = z.object({
-  mode: z.enum(['round-trip', 'one-way']), profile: z.enum(['road', 'gravel', 'touring', 'city']), distance: z.number().min(2).max(500),
-  preferences: z.object({ surface: z.enum(['mostly-paved', 'balanced', 'unpaved-friendly']), climbing: z.enum(['avoid', 'balanced', 'challenge']), safety: z.enum(['quiet', 'balanced', 'direct']) }),
+  mode: z.enum(['round-trip', 'one-way']), profile: z.enum(['road', 'gravel', 'touring', 'city', 'mtb']), distance: z.number().min(2).max(500),
+  preferences: z.object({ surface: z.enum(['mostly-paved', 'balanced', 'unpaved-friendly']), climbing: z.enum(['avoid', 'balanced', 'challenge']), mtbLevel: z.enum(['easy', 'intermediate', 'advanced']).optional(), safety: z.enum(['quiet', 'balanced', 'direct']) }),
   route: plannedRouteSchema.extend({ name: z.string().max(80) }).nullable(),
   waypoints: z.array(waypoint).max(100),
 })

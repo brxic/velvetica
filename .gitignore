@@ -19,6 +19,7 @@ coverage/
 
 # Local services and geodata
 .data/
+/routing-assets/
 /data/
 supabase/.temp/
 *.osm.pbf

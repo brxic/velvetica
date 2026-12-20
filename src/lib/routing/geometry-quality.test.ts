@@ -11,6 +11,10 @@ describe('provider geometry integrity', () => {
     expect(() => validateRoutedGeometry(geometry, 2, request)).not.toThrow()
     expect(geometry).toEqual([start, [7.455, 46.958], end])
   })
+  it('rejects a route that misses a user-selected intermediate point', () => {
+    const via = { id: 'via', kind: 'via' as const, label: 'Via', coordinate: [7.6, 46.95] as Coordinate }
+    expect(() => validateRoutedGeometry([start, end], 2, { ...request, waypoints: [request.waypoints[0], via, request.waypoints[1]] })).toThrow('ENDPOINT')
+  })
   it('rejects missing endpoints, invalid coordinates and inconsistent distance', () => {
     expect(() => validateRoutedGeometry([start, [8, 47]], 2, request)).toThrow('ENDPOINT')
     expect(() => validateRoutedGeometry([start, [NaN, 47], end], 2, request)).toThrow('INVALID')

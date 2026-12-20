@@ -1,11 +1,12 @@
 import { z } from 'zod'
 
 export const accountPreferencesSchema = z.object({
-  profile: z.enum(['road', 'gravel', 'touring', 'city']).default('road'),
+  profile: z.enum(['road', 'gravel', 'touring', 'city', 'mtb']).default('road'),
   distanceKm: z.number().int().min(5).max(250).default(60),
   speedKmh: z.number().min(5).max(50).default(22),
   surface: z.enum(['mostly-paved', 'balanced', 'unpaved-friendly']).default('balanced'),
   climbing: z.enum(['avoid', 'balanced', 'challenge']).default('balanced'),
+  mtbLevel: z.enum(['easy', 'intermediate', 'advanced']).default('easy'),
   safety: z.enum(['quiet', 'balanced', 'direct']).default('quiet'),
 })
 

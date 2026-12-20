@@ -38,7 +38,7 @@ VALHALLA_URL=https://routing.example.ch
 ROUTING_FALLBACK=none
 ```
 
-Danach neu deployen. `VALHALLA_URL` ist serverseitig und wird nicht an den Browser ausgeliefert. Die Routinginstanz sollte HTTPS, Zugriffsschutz, Rate Limits und Monitoring besitzen. Als temporärer Vercel-Standard gelten ohne zusätzliche Variablen bereits `ROUTING_PROVIDER=fossgis` und `ROUTING_FALLBACK=none` aus `.env.production`.
+Danach neu deployen. `VALHALLA_URL` ist serverseitig und wird nicht an den Browser ausgeliefert. Die Routinginstanz sollte HTTPS, Zugriffsschutz, Rate Limits und Monitoring besitzen. Der Vercel-Standard ist `ROUTING_PROVIDER=ors` und `ROUTING_FALLBACK=none` aus `.env.production`; mindestens `ORS_API_KEY` muss konfiguriert sein.
 
 Für das Testdeployment nicht die lokalen Adressen `localhost:8002`, `localhost:5432` oder `localhost:6379` eintragen: Auf Vercel bezeichnet `localhost` immer die jeweilige isolierte Function und nicht den Entwicklungsrechner.
 
@@ -64,3 +64,46 @@ npx vercel@latest deploy --prod
 ```
 
 Lokale Secrets und die Docker-/Valhalla-Daten sind über `.vercelignore` vom CLI-Upload ausgeschlossen.
+
+## Spezialisiertes Routing mit MTB und Schweizer Zusatzdaten
+
+Der vollständige Routingbetrieb benötigt einen langlebigen Dienst für Valhalla und die rund 300 MB umfassenden Weg-/Netz-/Sperrungsdaten. Das Image kann mit `docker build -f infrastructure/routing-service/Dockerfile -t velvetia-routing-service .` gebaut werden. Das Compose-Beispiel unter `infrastructure/routing-service/compose.yaml` hält Valhalla im internen Netzwerk und veröffentlicht den Anwendungsdienst ausschliesslich auf Loopback-Port 8300. Ein TLS-Reverse-Proxy mit Rate-Limits stellt die beiden Routing-Endpunkte `/api/routes/plan` und `/api/health` bereit. Die Planungsanfrage benötigt einen serverseitigen Bearer-Token. Die produktive Anwendung erhält keine Routing-Datendateien und keinen direkten Zugang zum Rohrouter.
+
+Vor der ersten Umschaltung sind folgende Dateien aus derselben getesteten Graphversion bereitzustellen:
+
+- Valhalla-Graph, Admin-/Zeitzonendaten und lokales Höhenmodell (Graph-Verzeichnis unter `VALHALLA_DATA_DIR`).
+- `osm-ways.sqlite` aus `infrastructure/poi/build-routing-way-index.py`, erzeugt mit der tatsächlichen `tileset_last_modified`-Graphversion.
+- `mountainbikeland.gpkg`, `veloland.gpkg` und beide `*-closures.json` im Verzeichnis `ROUTING_DATA_DIR`. Mit `ROUTING_SWISS_DATA_DIR=/pfad/zu/daten node scripts/refresh-swiss-routing-data.mjs --networks` initial beziehen. Sperrungsdateien regelmässig erneuern (z. B. stündlich per systemd-Timer), Netzdateien nach Quellenaktualisierung. Aktualisiert werden geprüfte Dateien über atomare Umbenennung. Der Router verwendet höchstens 48 Stunden alte Sperrungsdaten.
+
+Für Vercel nach erfolgreicher Abnahme der dedizierten Instanz:
+
+```dotenv
+ROUTING_PROVIDER=remote
+ROUTING_REMOTE_URL=https://routing.example.ch
+ROUTING_REMOTE_TOKEN=<gleicher Server-Token>
+ROUTING_FALLBACK=none
+```
+
+Routing über den dedizierten Dienst erlaubt den vollständigen neuen Funktionsumfang. Vor der Produktion den Referenzkorpus gegen einen lokalen oder privaten Testendpunkt des künftigen Hosts prüfen, Graph- und Datenversionen vergleichen und insbesondere Authentifizierung, Antwortzeiten, Ausfälle und MTB-Schwierigkeiten kontrollieren.
+
+## Kostenlose Hosted-Alternative mit openrouteservice (HeiGIT)
+
+Velvetia unterstützt alternativ den gehosteten Routingdienst unter `https://api.heigit.org/openrouteservice`. Vercel und Supabase bleiben die einzigen selbst konfigurierten Plattformen. Der kostenlose API-Key wird unter [HeiGIT Account](https://account.heigit.org/signup) nach der Registrierung erstellt. Die App verwendet den Key ausschliesslich im serverseitigen Routingadapter. Keine `NEXT_PUBLIC_`-Variable verwenden.
+
+Lokal in `.env.local`, für die Cloud als Vercel-Projektvariablen (zunächst Preview):
+
+```dotenv
+ROUTING_PROVIDER=ors
+ORS_API_KEY=<Standard-API-Key>
+ROUTING_FALLBACK=none
+```
+
+Der Build erstellt bei `ROUTING_PROVIDER=ors` zwei kompakte, schreibgeschützte SQLite-Datensätze aus den offiziellen GeoPackages. Die Wegtabellen mit Raumindex und Datenstand werden nach `routing-assets/` generiert und in die Routingfunktion aufgenommen (keine grossen Dateien in Git). Die amtlichen Sperrungsfeeds werden zur Laufzeit geladen und maximal 15 Minuten pro Prozess zwischengespeichert. Eine fehlende Datenquelle wird angezeigt. Für den lokalen Live-Test können die vorhandenen vollständigen GeoPackages über `ROUTING_SWISS_DATA_DIR` weiterverwendet werden. Für Vercel diese Variable nicht setzen, damit die Build-Datensätze verwendet werden.
+
+Die kostenlose Standard-API stellt aktuell 2'000 Directions-Anfragen pro Tag und 40 pro Minute bereit. Eine automatische Runde benötigt maximal fünf Anfragen; A–B-Planungen üblicherweise eine, bei Sperrungen oder kurzen Schiebeabschnitten bis zu drei. Bei erschöpftem Kontingent wird eine verständliche Meldung angezeigt. Längere Rundtouren (>100 km) werden mit expliziten Ankern berechnet. Der lokale Abnahmekorpus berücksichtigt den Minutenrahmen:
+
+```sh
+npm run test:routing:live -- --all --hosted-ors --output=.data/routing-ors-qa
+```
+
+Die Quelle und tatsächliche ORS-Graph-/OSM-Version werden in den Routendetails gespeichert. MTB-Schwierigkeiten werden aus den gelieferten Trail-Daten geprüft. ROAD, MTB und Regular sind native ORS-Profile, Gravel verwendet das MTB-Profil mit konservativer Trail-Auswertung, City/Touring das Regular-Profil. Nicht alle Valhalla-Kostenparameter und OSM-Originalattribute stehen über die öffentliche API zur Verfügung. Die Umstellung erfolgt erst nach Abnahme, inklusive Vergleich der Routenqualität, API-Kontingent und Vercel-Build.

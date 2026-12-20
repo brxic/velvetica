@@ -1,0 +1,12 @@
+.git
+node_modules
+.next
+.data
+routing-assets
+.env
+.env.*
+infrastructure/valhalla/data
+playwright-report
+test-results
+coverage
+*.tsbuildinfo
